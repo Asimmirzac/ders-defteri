@@ -23,7 +23,9 @@ Veliyi ve çocuğunu ekleyin, verilen ders saatlerini girin, tek tıkla hazır �
 - [Mesaj taslakları](#mesaj-taslakları)
 - [Komisyon hesabı](#komisyon-hesabı)
 - [Veli / öğrenci portalı](#veli--öğrenci-portalı)
+- [Takvim aboneliği (Google Takvim / iPhone)](#takvim-aboneliği-google-takvim--iphone)
 - [Google Takvim (taslak)](#google-takvim-taslak)
+- [Telegram botu](#telegram-botu)
 - [Güvenlik](#güvenlik)
 - [Proje yapısı](#proje-yapısı)
 - [Yönetim komutları](#yönetim-komutları)
@@ -35,23 +37,24 @@ Veliyi ve çocuğunu ekleyin, verilen ders saatlerini girin, tek tıkla hazır �
 
 | | |
 |---|---|
-| 🔐 **Giriş zorunlu** | Oturum açmadan hiçbir sayfa görünmez. Hatalı şifre denemelerine karşı kilit, CSRF koruması, güvenli çerezler. Birden fazla tam yetkili kullanıcı. |
+| 🔐 **Giriş zorunlu** | Oturum açmadan hiçbir sayfa görünmez. IP ve kullanıcı adı bazında hatalı şifre kilidi, CSRF koruması, güvenli çerezler, HSTS/CSP; şifre değişince diğer cihazlardaki oturumlar kapanır. Birden fazla tam yetkili kullanıcı. |
 | 👨‍👩‍👧 **Veliler ve öğrenciler** | Bir veliye birden fazla çocuk. Her çocuğa bir renk ve kendi tarifesi (online / yüz yüze saatlik ücret). |
 | 💳 **Ödemeler** | Ders saati girilince tutar tarifeden otomatik hesaplanır; **küsuratlı saat** desteklenir (ör. 1,5 saat). Son ödeme tarihi, gecikme takibi, iptal / geri alma. |
 | ➗ **Kısmi ödeme ve veli bakiyesi** | Veli eksik öderse kalan tutar velinin bakiyesine borç yazılır (veya hemen yeni ödeme açılır); fazla öderse alacak yazılır. Sonraki ödemede tek tıkla eklenir/düşülür ve mesajda ayrı satır olarak görünür. |
 | 💬 **Hazır mesaj** | Velinin adı, ders satırları ve toplam tutarla dolu mesaj; tek tıkla kopyala, telefonun SMS uygulamasında veya WhatsApp'ta aç. |
 | 🧾 **Dekont** | Ödeme kapatılırken resim veya PDF dekont eklenir; dosyalar yalnızca giriş yapmış kullanıcılara gösterilir. |
 | 💰 **Asistan komisyonu** | Varsayılan olarak yüzde veya saat başı sabit tutar; öğrenciye özel oran tanımlanabilir. Kazanılan, ödenen ve kalan bakiye ayrı sayfada. |
-| 📅 **Haftalık program** | Tarihli, hafta hafta gezilebilen program; her haftanın programı ayrıdır, "Geçen haftayı kopyala" ile tek tıkla doldurulur. Öğrenciyi sürükleyip saate bırakın; yüz yüze / online seçimi, günlük doluluk oranı, müsait günler. **PNG olarak indir.** |
+| 📅 **Haftalık program** | Tarihli, hafta hafta gezilebilen program; her haftanın programı ayrıdır, "Geçen haftayı kopyala" ile tek tıkla doldurulur. Öğrenciyi sürükleyip saate bırakın; **art arda saatler tek blok olur**, bloğun **alt kenarını çekerek** süreyi uzatıp kısaltın, bloğu bütün olarak taşıyın. Yüz yüze / online seçimi, günlük doluluk oranı, müsait günler. **PNG olarak indir.** |
 | 🎉 **Resmi tatiller ve özel günler** | Ulusal ve dini bayramlar (arifeler yarım gün) programda kırmızı görünür; yarıyıl tatili, sınav haftası gibi günleri tarih aralığıyla kendiniz ekleyin. |
 | 📚 **Ders kayıtları** | Programdaki derse tıklayıp “derste işlenen konu” yazın; ödev, PDF ve görsel ekleyin. Programda olmayan dersler elle girilir. “Sadece bize not” veli/öğrenciye görünmez. |
 | 👪 **Veli ve öğrenci portalı** | Tek giriş sayfası: hoca/asistan yönetim paneline, veli ve öğrenci kendi portalına gider. Veli: çocuklarının programı, işlenen konular, PDF'ler, ödemeler ve bakiye; öğrenci: sadece programı ve işlenen konular. Hesaplar veli sayfasından tek tıkla, hazır giriş mesajıyla. |
-| 🔄 **Google Takvim (taslak, ertelendi)** | Dersler Google Takvime yazılır, Google'daki etkinlikler programda “Dolu” görünür. Kod hazır; Google Cloud kimlik bilgileri girilene kadar kapalıdır. |
+| 🗓️ **Takvim aboneliği** | Dersler gizli bir takvim linkiyle Google Takvim / iPhone takvimine eklenir (Google Cloud kurulumu gerekmez); Google Takvim'in gizli iCal adresi yapıştırılırsa oradaki etkinlikler programda “Dolu” görünür. |
+| 🔄 **Google Takvim API (taslak, ertelendi)** | Anlık, çift yönlü senkron. Kod hazır; Google Cloud kimlik bilgileri girilene kadar kapalıdır. |
 | ⛔ **Dolu saatler** | Ders dışında meşgul olduğunuz saatleri (okul, iş…) açıklamayla işaretleyin; dolu saate ders eklenemez. |
 | 🖱️ **Hızlı düzenleme** | Programda sağ tıkla (telefonda uzun basarak) sil, 5 saniye içinde "Geri al". |
-| 📝 **Ortak notlar** | Kullanıcılar arasında not paylaşımı; sabitleme ve tamamlandı işareti. |
-| 🔔 **Telegram bildirimi** | Her sabah 09:00'da bugün/yarın son günü olan ve geciken ödemelerin özeti Telegram'a gelir. |
-| 📊 **Raporlar** | Aylık tahsilat, komisyon, öğrenci bazında ders saati; Excel'de açılan CSV indirme. Veli için yazdırılabilir / PDF **hesap dökümü**. |
+| 📝 **Ortak notlar** | Not bir öğrenciye bağlanabilir, birine atanabilir, hatırlatma tarihi alabilir; arama ve filtreler, veli sayfasında ilgili notlar. Atanan kişiye Telegram'dan haber gider, günü gelen notlar sabah özetinde. |
+| 🤖 **Telegram botu** | Butonlu menü: özet, günün dersleri, haftalık program, bekleyen/geciken ödemeler (tek tuşla “Ödendi”), hatırlatma metni, notlar, veli arama, aylık özet. Birden fazla kişi kendi koduyla bağlanır; butonlar Ayarlar'dan seçilip sıralanır. Her sabah 09:00 özeti. |
+| 📊 **Raporlar** | Ay, yıl veya tarih aralığı: tahsilat, komisyon, oluşturulan ödemeler ve tahsil oranı, programdaki / ödemeye yazılan ders saati (fark), saat başı ortalama, ortalama ödeme süresi, son 12 ay grafiği, öğrenci ve veli dökümü, gün bazında ders saati. Yazdır / PDF ve 5 çeşit CSV. Veli için yazdırılabilir **hesap dökümü**. |
 | 🕓 **İşlem geçmişi** | Kim, ne zaman, ne yaptı: ödeme, veli, program, ayar ve giriş kayıtları; her ödemenin kendi geçmişi. |
 | 💾 **Haftalık yedek** | Her pazar otomatik yedek: **veritabanı + tüm dekontlar** tek dosyada; toplam 100 MB'ı aşınca en eski yedekler silinir. Ayarlar'dan elle yedek alıp indirin. |
 | 📱 **Telefona kurulabilir (PWA)** | "Ana ekrana ekle" ile uygulama gibi açılır; telefonda alt menü, dokun-dokun ile program düzenleme. Açık / koyu tema otomatik. |
@@ -72,7 +75,7 @@ Mesaj, ödemedeki ders saatlerinden otomatik oluşur. "Ödeme alındı" formunda
 ![Ödeme detayı](docs/screenshots/odeme-detay.jpg)
 
 ### Haftalık program
-Hafta hafta gezilir; gün başlıklarında tarih, doluluk oranı ve varsa resmi tatil / özel gün yazar. Öğrenciler ve "Dolu" kutusu soldan sürüklenir.
+Hafta hafta gezilir; gün başlıklarında tarih, doluluk oranı ve varsa resmi tatil / özel gün yazar. Öğrenciler ve "Dolu" kutusu soldan sürüklenir. Art arda saatler tek blok olur; bloğun alt kenarı çekilerek süre uzatılır / kısaltılır, aynı saatteki dersler yan yana görünür.
 
 ![Haftalık program](docs/screenshots/haftalik-program.jpg)
 
@@ -85,8 +88,18 @@ Tamamlanan her ödemede asistan payı eklenir; asistana yapılan ödemeler bakiy
 
 ![Komisyon](docs/screenshots/komisyon.jpg)
 
+### Raporlar
+Ay, yıl veya tarih aralığı: tahsilat, komisyon, tahsil oranı, programdaki / ödemeye yazılan ders saati, son 12 ay grafiği, öğrenci ve veli dökümü. Yazdır / PDF ve CSV.
+
+![Raporlar](docs/screenshots/raporlar.jpg)
+
+### Notlar
+Not bir öğrenciye bağlanır, birine atanır, hatırlatma tarihi alır; günü gelen ve geciken notlar öne çıkar.
+
+![Notlar](docs/screenshots/notlar.jpg)
+
 ### Veli detayı
-Çocuklar, tarifeleri, öğrenciye özel komisyon ve tüm ödeme geçmişi.
+Çocuklar, tarifeleri, öğrenciye özel komisyon, ilgili açık notlar ve tüm ödeme geçmişi.
 
 ![Veli detayı](docs/screenshots/veli-detay.jpg)
 
@@ -181,8 +194,9 @@ cd /opt/odemetakip && sudo -u odemetakip .venv/bin/python manage.py create-user 
 - `python3-venv` paketini kurar, `odemetakip` adlı sistem kullanıcısını oluşturur
 - Verileri `/var/lib/odemetakip` altında tutar (veritabanı, dekontlar, yedekler)
 - Rastgele `SECRET_KEY` içeren `.env` dosyası oluşturur (yalnızca ilk kurulumda)
-- Sanal ortamı kurar, `odemetakip.service` (gunicorn, `127.0.0.1:8098`), `odemetakip-backup.timer` (pazar 03:00)
-  ve `odemetakip-notify.timer` (her gün 09:00 Telegram özeti) servislerini etkinleştirir
+- Sanal ortamı kurar, `odemetakip.service` (gunicorn, `127.0.0.1:8098`), `odemetakip-backup.timer` (pazar 03:00),
+  `odemetakip-notify.timer` (her gün 09:00 Telegram özeti), `odemetakip-bot.service` (butonlu Telegram botu, uzun sorgu)
+  ve `odemetakip-ics.timer` (15 dakikada bir dış takvimden dolu saat aktarımı) servislerini etkinleştirir
 
 Uygulama yalnızca `127.0.0.1:8098` adresini dinler. Dışarıya açmak için:
 
@@ -322,14 +336,30 @@ Bu özellik **ertelendi**. Kod hazırdır ama Google Cloud'da OAuth istemcisi ol
 - Senkron `python manage.py gcal-sync` ile çalışır; 5 dakikada bir için sunucuda `systemctl enable --now odemetakip-gcal.timer`.
 - Kurulum adımları Ayarlar sayfasında yazılıdır.
 
-## Telegram bildirimi
+## Takvim aboneliği (Google Takvim / iPhone)
 
-1. Telegram'da **@BotFather** → `/newbot` ile bir bot oluşturun, verilen anahtarı (token) kopyalayın.
-2. Ayarlar → Telegram bildirimi bölümüne anahtarı yapıştırıp kaydedin.
-3. Botunuza Telegram'dan `/start` yazın, sonra **Chat ID'yi otomatik bul** butonuna basın.
-4. **Test mesajı gönder** ile deneyin, **Günlük bildirimi aç** kutusunu işaretleyin.
+Google Cloud / OAuth kurulumu gerektirmeyen kolay yol (**Ayarlar → Takvim aboneliği**):
 
-Bildirim her gün 09:00'da `odemetakip-notify.timer` ile gönderilir; elle denemek için: `python manage.py notify --force`.
+1. **Dersleri takvime gönder:** “Takvim linki oluştur” → çıkan gizli linki “Google Takvim'e ekle” ile (veya Google Takvim → Diğer takvimler → **URL ile**) ekleyin. iPhone/Mac için “iPhone / Mac'e ekle”. Art arda saatler tek etkinlik olur.
+2. **Google'daki etkinlikleri “Dolu” göster:** Google Takvim → takvim → *Ayarlar ve paylaşım* → **iCal biçimindeki gizli adres**'i yapıştırın. Sunucu 15 dakikada bir okur (`manage.py ics-sync`, `odemetakip-ics.timer`); tekrarlayan etkinlikler, istisnalar ve değiştirilmiş tekrarlar desteklenir. Tüm gün ve “müsait” etkinlikler alınmaz.
+
+- Takvim linki girişsiz çalışan tek veri adresidir; 32 karakterlik rastgele anahtar içerir, “Linki yenile” ile eskisi hemen geçersiz olur. Arama motorlarına kapalıdır (`noindex`).
+- Google abone olunan takvimleri kendi aralığıyla (genelde birkaç saatte bir) yeniler; değişiklikler anlık yansımaz. Anlık senkron için aşağıdaki Google Takvim API taslağı gerekir.
+
+## Telegram botu
+
+1. Telegram'da **@BotFather** → `/newbot` ile bir bot oluşturun, verilen anahtarı (token) **Ayarlar → Telegram botu**'na kaydedin.
+2. Sunucuda bot servisi çalışır: `odemetakip-bot.service` (`manage.py telegram-bot`). Telegram'a **uzun sorgu** ile bağlanır; dışarı açık yeni bir adres gerekmez.
+3. **Her kişi kendi hesabıyla** “Telegram hesabımı bağla”ya basar, çıkan tek kullanımlık bağlantıyı (15 dk geçerli) telefonda açıp **Başlat**'a dokunur. Ortak grup için “Gruba ekle” bağlantısı.
+4. Butonlar: Özet · Bugün · Bu hafta · Bekleyenler · Gecikenler · Tahsilatlar · Notlar · Not ekle · Veli ara · Bu ay · Komisyon · Paneli aç. Hangilerinin görüneceği ve sırası Ayarlar'dan seçilir.
+
+Birden fazla kişi için gerekenler:
+
+- Telegram kuralı gereği bot, kendisine önce yazmamış birine mesaj atamaz; herkesin bir kez **Başlat** demesi şarttır.
+- Bağlı olmayan sohbetler botu kullanamaz. Bot üzerinden yapılan her değişiklik (ödendi, not, hatırlatma) **o kişinin adıyla** işlem geçmişine yazılır; grupta basan kişi kendi Telegram'ını da bağladıysa onun adı yazılır.
+- Not birine atanınca o kişiye Telegram'dan haber gider. Sabah özeti her sohbet için ayrı açılıp kapatılabilir.
+
+Sabah özeti her gün 09:00'da `odemetakip-notify.timer` ile gönderilir; elle denemek için: `python manage.py notify --force`.
 
 ---
 
@@ -345,11 +375,13 @@ Bildirim her gün 09:00'da `odemetakip-notify.timer` ile gönderilir; elle denem
 
 ## Güvenlik
 
-- Parolalar `werkzeug` ile hash'lenir; düz metin saklanmaz.
-- 15 dakikada 8 hatalı girişten sonra IP geçici olarak kilitlenir (`CF-Connecting-IP` desteklenir).
-- Tüm formlar ve API çağrıları CSRF jetonu ister.
-- Çerezler `HttpOnly`, `SameSite=Lax`, HTTPS'te `Secure`.
-- Dekontlar statik klasörde değil, veri klasöründe; yalnızca oturum açmış kullanıcılar indirebilir. İzin verilen türler: jpg, png, webp, heic, gif, pdf (en fazla 15 MB).
+- Parolalar `werkzeug` (scrypt) ile hash'lenir; düz metin saklanmaz.
+- Kaba kuvvet koruması: 15 dakikada aynı IP'den 10, aynı IP'den aynı kullanıcı adına 6, tüm IP'lerden aynı kullanıcı adına 30 hatalı deneme sonrası kilit. Sayaçlar veritabanında tutulur; sunucu yeniden başlasa da sıfırlanmaz. Kullanıcı adının var olup olmadığı yanıt süresinden anlaşılmaz.
+- Şifre değişince / sıfırlanınca / hesap kapatılınca diğer cihazlardaki oturumlar kapanır; Ayarlar'da “diğer cihazlardan çıkış”.
+- Tüm formlar ve API çağrıları CSRF jetonu ister. Girişten sonraki yönlendirme sadece site içine yapılır.
+- Çerezler `HttpOnly`, `SameSite=Lax`, HTTPS'te `Secure`; HTTPS'te HSTS, sayfalarda `frame-ancestors 'none'` içeren CSP.
+- Dekont ve ders dosyaları veri klasöründedir; içerik türü sunucunun kaydettiği uzantıdan belirlenir (dosya adıyla HTML çalıştırılamaz), sadece PDF ve resimler tarayıcıda açılır.
+- CSV dışa aktarmada Excel formül enjeksiyonu etkisizleştirilir.
 - Sayfalar arama motorlarına kapalıdır (`noindex`).
 
 ---
@@ -361,19 +393,22 @@ app/
   __init__.py      Uygulama fabrikası, CSRF, hata sayfaları, filtreler
   db.py            SQLite bağlantısı, şema kurulumu, otomatik geçişler
   schema.sql       Tablo tanımları
-  auth.py          Giriş / çıkış, oturum kontrolü, giriş kilidi
+  auth.py          Giriş / çıkış, oturum kontrolü ve sürümü, giriş kilidi
   main.py          Özet sayfası, veliler, öğrenciler
   payments.py      Ödemeler, mesaj oluşturma, dekont, tamamlama
   commission.py    Komisyon sayfası, asistana yapılan ödemeler
-  schedule.py      Haftalık program ve dolu saatler (JSON API)
+  schedule.py      Haftalık program, dolu saatler, birleşik bloklar (JSON API)
   lessons.py       Ders kayıtları: işlenen konu, ödev, PDF/görsel
   portal.py        Veli / öğrenci portalı (ayrı giriş)
   access.py        Portal hesaplarını yönetme (personel tarafı)
-  gcal.py          Google Takvim senkronu (taslak)
-  notes.py         Ortak notlar
-  reports.py       Aylık raporlar, CSV dışa aktarma
+  gcal.py          Google Takvim API senkronu (taslak)
+  ics.py           Takvim aboneliği: .ics yayını ve Google iCal adresinden içe aktarma
+  telegram.py      Butonlu Telegram botu, bağlantı kodları, sabah özeti
+  files.py         Yüklenen dosyaları güvenli sunma
+  notes.py         Ortak notlar (öğrenci, atanan kişi, tarih)
+  reports.py       Ay / yıl / aralık raporları, CSV dışa aktarma
   audit.py         İşlem geçmişi kaydı
-  notify.py        Telegram bildirimleri
+  notify.py        Telegram API çağrısı, ödeme özeti
   public.py        robots.txt, PWA manifest ve service worker
   settings.py      Ayarlar, taslaklar, kullanıcılar, yedekler
   backup.py        Yedek alma ve 100 MB sınırı
@@ -396,7 +431,9 @@ wsgi.py            gunicorn giriş noktası
 | `python manage.py create-user <ad> [--name "Ad Soyad"]` | Yeni kullanıcı (şifre sorar) |
 | `python manage.py set-password <ad>` | Şifre sıfırla |
 | `python manage.py backup` | Elle yedek al (veritabanı + dekontlar) |
-| `python manage.py notify [--force]` | Telegram günlük özetini şimdi gönder |
+| `python manage.py notify [--force]` | Telegram sabah özetini bağlı sohbetlere şimdi gönder |
+| `python manage.py telegram-bot` | Butonlu Telegram botunu çalıştır (systemd servisi bunu kullanır) |
+| `python manage.py ics-sync` | Dış takvimden (Google iCal adresi) dolu saatleri içe aktar |
 | `python manage.py gcal-sync` | Google Takvim senkronu (bağlı değilse bir şey yapmaz) |
 | `python manage.py run [--port 5000]` | Geliştirme sunucusu |
 
@@ -411,4 +448,4 @@ Sunucuda komutları `odemetakip` kullanıcısıyla çalıştırın:
 python -m unittest discover tests
 ```
 
-Testler geçici bir veritabanıyla giriş, veli/öğrenci, ödeme, küsuratlı saat, kısmi ödeme ve veli bakiyesi, mesaj, dekont, komisyon, notlar, program, dolu saatler, işlem geçmişi, raporlar, Telegram, robots/PWA ve yedekleme akışlarını uçtan uca dener.
+Testler geçici bir veritabanıyla giriş, veli/öğrenci, ödeme, küsuratlı saat, kısmi ödeme ve veli bakiyesi, mesaj, dekont, komisyon, notlar, program ve birleşik bloklar, dolu saatler, işlem geçmişi, raporlar ve CSV'ler, Telegram botu (sahte API ile), takvim aboneliği (tekrarlayan etkinlikler dahil), güvenlik düzeltmeleri, robots/PWA ve yedekleme akışlarını uçtan uca dener.

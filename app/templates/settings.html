@@ -136,6 +136,10 @@
       <div class="field"><label>Yeni şifre (tekrar)</label><input type="password" name="new2" autocomplete="new-password" minlength="8" required></div>
       <button class="btn primary">Değiştir</button>
     </form>
+    <form method="post" action="{{ url_for('settings.logout_others') }}" style="margin-top:12px" data-confirm="Bu cihaz dışındaki tüm oturumlarınız kapatılsın mı?">
+      {{ csrf() }}<button class="btn sm">Diğer cihazlardan çıkış yap</button>
+      <div class="hint small muted" style="margin-top:4px">Şifre değişince diğer cihazlardaki oturumlar zaten otomatik kapanır.</div>
+    </form>
   </div>
 
   <div class="card">
@@ -173,37 +177,155 @@
 </div>
 
 <div class="card" id="telegram">
-  <h2>Telegram bildirimi</h2>
-  <p class="small muted">Her sabah 09:00'da; bugün ve yarın son günü olan, ayrıca geciken ödemelerin özeti Telegram'dan gönderilir. Bildirilecek ödeme yoksa mesaj gelmez.</p>
+  <div class="card-head">
+    <h2>Telegram botu</h2>
+    {% if tg_bot %}<span class="small muted">@{{ tg_bot }} ·
+      {% if tg_alive %}<span style="color:var(--success)">● bot servisi çalışıyor</span>{% else %}<span style="color:var(--warning)">● bot servisi çalışmıyor</span>{% endif %}</span>{% endif %}
+  </div>
+  <p class="small muted">Butonlu bot: özet, günün dersleri, bekleyen/geciken ödemeler (tek tuşla “Ödendi”), hatırlatma metni, notlar, veli arama ve aylık özet.
+    Her sabah 09:00'da bugünün dersleri, son günü gelen/geciken ödemeler ve günü gelen notlar gönderilir. Bot üzerinden yapılan her değişiklik işlem geçmişine yazılır.</p>
+
   <details class="box" style="margin-bottom:12px">
-    <summary class="small">Nasıl kurulur? (2 dakika)</summary>
+    <summary class="small">Kurulum ve birden fazla kişi için gerekenler</summary>
     <ol class="small" style="margin:8px 0 0;padding-left:20px">
-      <li>Telegram'da <strong>@BotFather</strong>'ı açın, <code>/newbot</code> yazın, bota bir ad verin.</li>
-      <li>BotFather'ın verdiği <strong>anahtarı (token)</strong> aşağıya yapıştırıp kaydedin.</li>
-      <li>Kendi botunuzu Telegram'da açıp <code>/start</code> yazın (grup için: botu gruba ekleyip bir mesaj atın).</li>
-      <li>"Chat ID'yi otomatik bul" butonuna basın, sonra "Test mesajı gönder" ile deneyin.</li>
+      <li>Telegram'da <strong>@BotFather</strong> → <code>/newbot</code> ile bot açın, verdiği <strong>anahtarı (token)</strong> aşağıya kaydedin. (Bir kez, tek bot yeterli.)</li>
+      <li>Sunucuda bot servisini açın: <code>systemctl enable --now odemetakip-bot</code> (deploy/install.sh bunu yapar). Servis kapalıyken de “Bağlantıyı kontrol et” bekleyen mesajları işler.</li>
+      <li><strong>Her kişi kendi hesabıyla</strong> bu sayfaya girip “Telegram hesabımı bağla”ya basar ve çıkan bağlantıyı telefonunda açıp <strong>Başlat</strong>'a dokunur. Telegram kuralı gereği bot, kendisine önce yazmamış birine mesaj atamaz; bu yüzden herkesin bir kez Başlat demesi şart.</li>
+      <li>Böylece bot kimin ne yaptığını bilir (işlem geçmişinde adı görünür), not atanınca o kişiye haber verir. Bağlı olmayan biri botu kullanamaz.</li>
+      <li>İsterseniz ortak bir <strong>grup</strong> da bağlayabilirsiniz: “Gruba ekle” bağlantısıyla botu gruba ekleyin. Grupta butonlara basan kişi kendi Telegram'ını da bağladıysa işlem onun adıyla kaydedilir.</li>
+      <li>Bir kişinin erişimini kaldırmak için aşağıdaki listeden “Kaldır”a basın.</li>
     </ol>
   </details>
-  <form method="post" action="{{ url_for('settings.save_telegram') }}">
+
+  <div class="grid grid-2" style="gap:16px">
+    <div>
+      <h3>Bağlı kişiler ve gruplar</h3>
+      {% for c in tg_chats %}
+        <div class="row-between">
+          <span>{{ c.title or c.chat_id }} <span class="small muted">· {{ c.user_name or 'Ortak sohbet' }}</span></span>
+          <span class="nowrap">
+            <form method="post" action="{{ url_for('telegram.chat_action', chat_id=c.chat_id, action='ozet') }}" class="inline">
+              {{ csrf() }}<button class="btn sm" title="Sabah özeti">{{ '🔔 Özet açık' if c.daily else '🔕 Özet kapalı' }}</button></form>
+            <form method="post" action="{{ url_for('telegram.chat_action', chat_id=c.chat_id, action='sil') }}" class="inline" data-confirm="Bu sohbetin bot erişimi kaldırılsın mı?">
+              {{ csrf() }}<button class="btn sm danger">Kaldır</button></form>
+          </span>
+        </div>
+      {% else %}
+        <p class="small muted">Henüz bağlı sohbet yok.</p>
+      {% endfor %}
+      <div class="form-actions" style="margin-top:12px">
+        <form method="post" action="{{ url_for('telegram.link') }}" class="inline">{{ csrf() }}<button class="btn primary" {{ 'disabled' if not token_hint }}>Telegram hesabımı bağla</button></form>
+        <form method="post" action="{{ url_for('telegram.check') }}" class="inline">{{ csrf() }}<button class="btn" {{ 'disabled' if not token_hint }}>Bağlantıyı kontrol et</button></form>
+        <form method="post" action="{{ url_for('telegram.test') }}" class="inline">{{ csrf() }}<button class="btn" {{ 'disabled' if not tg_chats }}>Test mesajı gönder</button></form>
+      </div>
+      {% if tg_code and tg_bot %}
+        <div class="cred-box" style="font-family:inherit">Bağlantınız hazır ({{ tg_code.expires_at[11:16] }}'e kadar geçerli, tek kullanımlık):
+1) Telefonda açın → <a href="https://t.me/{{ tg_bot }}?start={{ tg_code.code }}" target="_blank" rel="noopener">t.me/{{ tg_bot }}?start={{ tg_code.code }}</a> → “Başlat”
+2) Ortak grup için → <a href="https://t.me/{{ tg_bot }}?startgroup={{ tg_code.code }}" target="_blank" rel="noopener">Gruba ekle</a>
+Açtıktan sonra servis kapalıysa “Bağlantıyı kontrol et”e basın.</div>
+      {% endif %}
+    </div>
+
+    <div>
+      <h3>Bot ayarları</h3>
+      <form method="post" action="{{ url_for('telegram.save') }}">
+        {{ csrf() }}
+        <div class="field">
+          <label for="telegram_token">Bot anahtarı (token)</label>
+          <input type="password" id="telegram_token" name="telegram_token" autocomplete="off"
+                 placeholder="{{ 'Kayıtlı (' ~ token_hint ~ ') — değiştirmek için yeni anahtar girin' if token_hint else '123456789:AA...' }}">
+        </div>
+        <div class="field"><label class="check"><input type="checkbox" name="telegram_bot" value="1" {{ 'checked' if s.telegram_bot == '1' }}> Butonlu bot açık</label></div>
+        <div class="field"><label class="check"><input type="checkbox" name="telegram_enabled" value="1" {{ 'checked' if s.telegram_enabled == '1' }}> Her sabah 09:00 özeti gönder</label></div>
+        <details class="box" style="margin-bottom:10px"><summary class="small">Gelişmiş: sohbeti kimlikle (Chat ID) ekle</summary>
+          <div class="field" style="margin-top:8px"><input type="text" name="telegram_chat_id" inputmode="numeric" placeholder="ör. -1001234567890">
+            <div class="hint">Normalde gerekmez; bağlantı koduyla eklemek daha güvenlidir. Elle eklenen sohbet “ortak sohbet” olur.</div></div>
+        </details>
+        <button class="btn primary">Kaydet</button>
+      </form>
+    </div>
+  </div>
+
+  <h3 style="margin-top:18px">Bot menüsündeki butonlar</h3>
+  <p class="small muted" style="margin-top:0">İşaretli butonlar Telegram'da klavye menüsünde ve /menu'de görünür. Sıra numarasıyla dizilir (küçük olan önce).</p>
+  <form method="post" action="{{ url_for('telegram.save_menu') }}">
     {{ csrf() }}
-    <div class="row">
-      <div class="field">
-        <label for="telegram_token">Bot anahtarı (token)</label>
-        <input type="password" id="telegram_token" name="telegram_token" autocomplete="off"
-               placeholder="{{ 'Kayıtlı (' ~ token_hint ~ ') — değiştirmek için yeni anahtar girin' if token_hint else '123456789:AA...' }}">
-      </div>
-      <div class="field">
-        <label for="telegram_chat_id">Chat ID</label>
-        <input type="text" id="telegram_chat_id" name="telegram_chat_id" value="{{ s.telegram_chat_id }}" inputmode="numeric" placeholder="ör. 123456789">
-      </div>
+    <div class="table-wrap">
+    <table class="tg-menu">
+      <thead><tr><th style="width:40px">Göster</th><th style="width:70px">Sıra</th><th>Buton</th><th>Ne yapar</th></tr></thead>
+      <tbody>
+      {% for k, label, desc, on, pos in tg_buttons %}
+        <tr>
+          <td><input type="checkbox" name="on_{{ k }}" value="1" {{ 'checked' if on }} aria-label="{{ label }}"></td>
+          <td><input type="number" name="pos_{{ k }}" value="{{ pos or loop.index }}" min="1" max="99" style="width:60px;padding:5px 7px" aria-label="Sıra"></td>
+          <td class="nowrap"><strong>{{ label }}</strong></td>
+          <td class="small muted">{{ desc }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
     </div>
-    <div class="field"><label class="check"><input type="checkbox" name="telegram_enabled" value="1" {{ 'checked' if s.telegram_enabled == '1' }}> Günlük bildirimi aç</label></div>
-    <div class="form-actions">
-      <button class="btn primary">Kaydet</button>
-      <button class="btn" formaction="{{ url_for('settings.telegram_find_chat') }}">Chat ID'yi otomatik bul</button>
-      <button class="btn" formaction="{{ url_for('settings.telegram_test') }}">Test mesajı gönder</button>
-    </div>
+    <button class="btn primary" style="margin-top:10px">Menüyü kaydet</button>
   </form>
+</div>
+
+<div class="card" id="takvim">
+  <h2>Takvim aboneliği (Google Takvim / iPhone)</h2>
+  <p class="small muted">Google Cloud kurulumu gerektirmeyen kolay yol. Programdaki dersler Enes Hoca'nın telefon takviminde görünür; Google Takvim'deki etkinlikleri de programa “Dolu” olarak alabilirsiniz.
+    Not: Google abone olunan takvimleri kendi aralığıyla (genelde birkaç saatte bir) yeniler, yani değişiklikler anlık yansımaz.</p>
+  <div class="grid grid-2" style="gap:16px">
+    <div>
+      <h3>1) Dersleri Google Takvim'e gönder</h3>
+      {% if ics_url %}
+        <div class="field">
+          <label for="ics-url">Gizli takvim linki</label>
+          <input type="text" id="ics-url" value="{{ ics_url }}" readonly onclick="this.select()">
+          <div class="hint">Bu link şifre gibidir: bilen herkes ders programını görür. Paylaşmayın; şüphelenirseniz “Linki yenile”ye basın.</div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn" data-copy-from="#ics-url">{{ icon('copy') }} Kopyala</button>
+          <a class="btn primary" href="{{ ics_google_add }}" target="_blank" rel="noopener">Google Takvim'e ekle</a>
+          <a class="btn" href="{{ ics_webcal }}">iPhone / Mac'e ekle</a>
+        </div>
+        <details class="box" style="margin-top:10px">
+          <summary class="small">“Google Takvim'e ekle” açılmazsa (telefonda)</summary>
+          <ol class="small" style="margin:8px 0 0;padding-left:20px">
+            <li>Bilgisayardan <a href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener">Google Takvim → Diğer takvimler → URL ile</a> sayfasını açın (Enes Hoca'nın hesabıyla).</li>
+            <li>Yukarıdaki linki yapıştırıp “Takvim ekle”ye basın. Telefondaki Google Takvim uygulamasında da birkaç dakika içinde görünür.</li>
+          </ol>
+        </details>
+        <form method="post" action="{{ url_for('ics.link') }}" class="form-actions" style="margin-top:10px">
+          {{ csrf() }}
+          <button class="btn sm" name="action" value="yenile" data-confirm-btn="Yeni link oluşturulsun mu? Eski link hemen çalışmaz olur ve Google'daki aboneliği yenilemeniz gerekir.">Linki yenile</button>
+          <button class="btn sm danger" name="action" value="kapat" data-confirm-btn="Takvim linki kapatılsın mı?">Kapat</button>
+        </form>
+      {% else %}
+        <p class="small">Henüz link yok. Oluşturunca Google Takvim'e tek tıkla eklenebilen gizli bir adres çıkar.</p>
+        <form method="post" action="{{ url_for('ics.link') }}">{{ csrf() }}<button class="btn primary" name="action" value="olustur">Takvim linki oluştur</button></form>
+      {% endif %}
+    </div>
+    <div>
+      <h3>2) Google Takvim'deki etkinlikleri “Dolu” göster</h3>
+      <ol class="small" style="margin:0 0 10px;padding-left:20px">
+        <li>Bilgisayarda Google Takvim → sol taraftaki takvimin yanındaki ⋮ → <em>Ayarlar ve paylaşım</em>.</li>
+        <li>En altta <strong>“iCal biçimindeki gizli adres”</strong>i kopyalayıp aşağıya yapıştırın.</li>
+      </ol>
+      <form method="post" action="{{ url_for('ics.import_settings') }}">
+        {{ csrf() }}
+        <div class="field">
+          <input type="text" name="ics_import_url" autocomplete="off" inputmode="url"
+                 placeholder="{{ 'Kayıtlı (' ~ ics_import_hint ~ ') — değiştirmek için yeni adres girin' if ics_import_hint else 'https://calendar.google.com/calendar/ical/…/basic.ics' }}">
+          <div class="hint">Durum: {% if ics_last_sync %}son aktarım {{ ics_last_sync[:16] }}{% else %}henüz aktarılmadı{% endif %}
+            {% if ics_last_error %} · <span style="color:var(--danger)">{{ ics_last_error }}</span>{% endif %}.
+            Sunucuda 15 dakikada bir otomatik yenilenir. Tüm gün etkinlikleri ve “müsait” işaretli etkinlikler alınmaz.</div>
+        </div>
+        <div class="form-actions">
+          <button class="btn primary">{{ 'Kaydet ve şimdi aktar' if not ics_import_hint else 'Şimdi aktar' }}</button>
+          {% if ics_import_hint %}<button class="btn danger" name="action" value="kaldir" data-confirm-btn="İçe aktarma kapatılsın ve dış takvimden gelen dolu saatler silinsin mi?">Kaldır</button>{% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
 
 <div class="grid grid-2">
@@ -222,8 +344,9 @@
 </div>
 
 <div class="card" id="google" style="margin:0">
-  <h2>Google Takvim <span class="draft-tag">Taslak</span></h2>
-  <p class="small muted">Programa eklenen dersler Enes Hoca'nın Google Takvimine yazılır; Google Takvimdeki diğer etkinlikler programda “Dolu” görünür.
+  <h2>Google Takvim API <span class="draft-tag">Taslak</span></h2>
+  <p class="small muted">Anlık ve çift yönlü senkron; Google Cloud'da OAuth kurulumu ister. Çoğu durumda yukarıdaki <a href="#takvim">Takvim aboneliği</a> yeterli ve çok daha kolaydır.
+    Programa eklenen dersler Enes Hoca'nın Google Takvimine yazılır; Google Takvimdeki diğer etkinlikler programda “Dolu” görünür.
     Durum: <strong>{{ gcal_status }}</strong>{% if s.gcal_last_error %} · <span style="color:var(--danger)">{{ s.gcal_last_error }}</span>{% endif %}</p>
   <details class="box" style="margin-bottom:12px">
     <summary class="small">Kurulum adımları (bir kez)</summary>

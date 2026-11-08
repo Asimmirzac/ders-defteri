@@ -35,8 +35,8 @@ def manifest():
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#11151f",
-        "theme_color": "#3d6bff",
+        "background_color": "#0e0e10",
+        "theme_color": "#18181b",
         "icons": [icon(192), icon(512), icon(192, "maskable"), icon(512, "maskable")],
         "shortcuts": [
             {"name": "Ödeme ekle", "url": "/odemeler/yeni"},

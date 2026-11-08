@@ -8,8 +8,8 @@ from .utils import commission_label, money, parse_money, today_iso
 
 bp = Blueprint("main", __name__)
 
-PALETTE = ["#4f7cff", "#f2994a", "#27ae60", "#eb5757", "#9b51e0", "#2d9cdb",
-           "#f2c94c", "#e056a0", "#16a085", "#8d6e63", "#607d8b", "#ff7043"]
+PALETTE = ["#3f6fd1", "#d9822b", "#2f9461", "#cf4c46", "#2b8cad", "#b8912a",
+           "#c0577f", "#178277", "#8a6a55", "#5b6b7a", "#d9643a", "#6a7f35"]
 
 
 # Velinin bakiyesi: tamamlanan ödemelerdeki eksik (+) / fazla (-) tutarlar,
@@ -74,11 +74,8 @@ def dashboard():
            FROM payments p JOIN students s ON s.id = p.student_id JOIN parents pa ON pa.id = s.parent_id
            WHERE p.status = 'paid' ORDER BY p.paid_at DESC, p.id DESC LIMIT 8"""
     ).fetchall()
-    notes = db.execute(
-        """SELECT n.*, COALESCE(NULLIF(u.full_name, ''), u.username, '?') author FROM notes n
-           LEFT JOIN users u ON u.id = n.user_id WHERE n.done = 0
-           ORDER BY n.pinned DESC, n.created_at DESC LIMIT 4"""
-    ).fetchall()
+    from .notes import open_notes
+    notes = open_notes(db, limit=5)
     counts = db.execute(
         "SELECT (SELECT COUNT(*) FROM parents WHERE active = 1) parents, "
         "(SELECT COUNT(*) FROM students WHERE active = 1) students"
@@ -168,12 +165,12 @@ def parent_detail(pid):
     pending_total = sum(p["amount"] for p in payments if p["status"] == "pending")
     paid_total = sum(p["paid_amount"] or 0 for p in payments if p["status"] == "paid")
     default_label = commission_label(settings["commission_type"], settings["commission_value"])
-    from .access import accounts_for_parent
-    cred = session.pop("portal_cred", None)
-    if cred and cred.get("pid") != pid:
-        cred = None
+    from .access import accounts_for_parent, pop_credential
+    cred = pop_credential(db, pid)
+    from .notes import open_notes
+    notes = open_notes(db, limit=20, student_ids=[s["id"] for s in students])
     return render_template(
-        "parent_detail.html", parent=parent, students=students, payments=payments,
+        "parent_detail.html", parent=parent, students=students, payments=payments, notes=notes,
         accounts=accounts_for_parent(db, pid), cred=cred, portal_url=settings["portal_url"],
         pending_total=pending_total, paid_total=paid_total, default_label=default_label,
         commission_label=commission_label, today=today_iso(), balance=parent_balance(db, pid),

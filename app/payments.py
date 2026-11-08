@@ -1,11 +1,12 @@
 import secrets
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template,
                    request, send_from_directory, url_for)
 
 from .audit import log
+from .files import send_upload
 from .db import get_db, get_settings
 from .main import BALANCE_SQL, parent_balance, summary_stats
 from .utils import (commission_label, compute_commission, money, money_text, fmt_date, normalize_phone,
@@ -263,48 +264,42 @@ def _save_receipt(file):
     return name, (file.filename or name)[:200]
 
 
-@bp.route("/odemeler/<int:pay_id>/tamamla", methods=["POST"])
-def complete(pay_id):
-    db = get_db()
-    payment = _get_payment(pay_id)
-    if payment["status"] != "pending":
-        flash("Bu ödeme zaten kapatılmış.", "error")
-        return redirect(url_for("payments.detail", pay_id=pay_id))
-    f = request.form
-    settings = get_settings()
+def get_payment_row(db, pay_id):
+    """Ödeme + öğrenci/veli bilgisi (bulunamazsa None). Telegram botu da kullanır."""
+    return db.execute(
+        """SELECT p.*, s.name student_name, s.color, s.parent_id, s.commission_type s_ctype,
+                  s.commission_value s_cvalue, s.online_price, s.inperson_price, pa.name parent_name, pa.phone parent_phone
+           FROM payments p JOIN students s ON s.id = p.student_id JOIN parents pa ON pa.id = s.parent_id
+           WHERE p.id = ?""", (pay_id,)).fetchone()
+
+
+def mark_paid(db, payment, paid_amount, method="", paid_at=None, commission=None, receipt=(None, None),
+              remainder=None, user=None):
+    """Bekleyen ödemeyi tamamlar (web ve Telegram ortak). (mesaj, yeni_ödeme_id) döner; commit'i çağıran yapar.
+
+    Komisyon o anki ayara göre hesaplanıp kayda yazılır; eksik ödemede remainder='new' ise kalan için yeni ödeme açılır.
+    """
+    pay_id = payment["id"]
     ctype, cvalue = effective_commission(
-        {"commission_type": payment["s_ctype"], "commission_value": payment["s_cvalue"]}, settings
+        {"commission_type": payment["s_ctype"], "commission_value": payment["s_cvalue"]}, get_settings()
     )
-    paid_amount = parse_money(f.get("paid_amount"), payment["amount"])
-    if paid_amount <= 0:
-        flash("Ödenen tutar 0'dan büyük olmalı.", "error")
-        return redirect(url_for("payments.detail", pay_id=pay_id))
     lessons = payment["online_count"] + payment["inperson_count"]
-    commission = parse_money(f.get("commission_amount"), None)
     if commission is None:
         commission = compute_commission(paid_amount, lessons, ctype, cvalue)
-    paid_at = f.get("paid_at") or today_iso()
-    receipt = (None, None)
-    file = request.files.get("receipt")
-    if file and file.filename:
-        try:
-            receipt = _save_receipt(file)
-        except ValueError as e:
-            flash(str(e), "error")
-            return redirect(url_for("payments.detail", pay_id=pay_id))
+    paid_at = paid_at or today_iso()
     db.execute(
         """UPDATE payments SET status = 'paid', paid_at = ?, paid_amount = ?, method = ?,
            receipt_path = COALESCE(?, receipt_path), receipt_name = COALESCE(?, receipt_name),
            commission_type = ?, commission_value = ?, commission_amount = ? WHERE id = ?""",
-        (paid_at, paid_amount, f.get("method", ""), receipt[0], receipt[1], ctype, cvalue, commission, pay_id),
+        (paid_at, paid_amount, method, receipt[0], receipt[1], ctype, cvalue, commission, pay_id),
     )
     diff = round(payment["amount"] - paid_amount, 2)
     msg = f"Ödeme tamamlandı. Komisyonunuza {money(commission)} eklendi."
-    detail_txt = f"{_label(payment)}: {money(paid_amount)} ({f.get('method', '') or '—'}), komisyon {money(commission)}"
+    detail_txt = f"{_label(payment)}: {money(paid_amount)} ({method or '—'}), komisyon {money(commission)}"
     new_id = None
     if diff > 0.005:
         detail_txt += f", eksik {money(diff)}"
-        if f.get("remainder") == "new":
+        if remainder == "new":
             # Kalan için hemen yeni bir bekleyen ödeme aç (bakiye oraya aktarılır)
             new_id = _insert_payment(db, payment["student_id"], dict(
                 online_count=0, inperson_count=0, online_unit=payment["online_unit"],
@@ -313,7 +308,8 @@ def complete(pay_id):
                 description=f"#{pay_id} kalanı" + (f" ({payment['description']})" if payment["description"] else ""),
                 notes="",
             ))
-            log("Ödeme oluşturuldu", f"#{pay_id} ödemesinin kalanı: {money(diff)}", "payment", new_id)
+            log("Ödeme oluşturuldu", f"#{pay_id} ödemesinin kalanı: {money(diff)}", "payment", new_id,
+                user=user, db=db)
             msg += f" Kalan {money(diff)} için yeni ödeme açıldı."
         else:
             msg += f" Eksik kalan {money(diff)} velinin bakiyesine borç olarak yazıldı."
@@ -322,7 +318,41 @@ def complete(pay_id):
         msg += f" Fazla ödenen {money(-diff)} velinin bakiyesine alacak olarak yazıldı."
     if receipt[0]:
         detail_txt += ", dekont eklendi"
-    log("Ödeme tamamlandı", detail_txt, "payment", pay_id)
+    log("Ödeme tamamlandı", detail_txt, "payment", pay_id, user=user, db=db)
+    return msg, new_id
+
+
+@bp.route("/odemeler/<int:pay_id>/tamamla", methods=["POST"])
+def complete(pay_id):
+    db = get_db()
+    payment = _get_payment(pay_id)
+    if payment["status"] != "pending":
+        flash("Bu ödeme zaten kapatılmış.", "error")
+        return redirect(url_for("payments.detail", pay_id=pay_id))
+    f = request.form
+    paid_amount = parse_money(f.get("paid_amount"), payment["amount"])
+    if not paid_amount > 0:
+        flash("Ödenen tutar 0'dan büyük olmalı.", "error")
+        return redirect(url_for("payments.detail", pay_id=pay_id))
+    commission = parse_money(f.get("commission_amount"), None)
+    if commission is not None and commission < 0:
+        commission = None
+    paid_at = (f.get("paid_at") or "").strip()[:10] or today_iso()
+    try:
+        date.fromisoformat(paid_at)
+    except ValueError:
+        flash("Ödeme tarihi geçersiz.", "error")
+        return redirect(url_for("payments.detail", pay_id=pay_id))
+    receipt = (None, None)
+    file = request.files.get("receipt")
+    if file and file.filename:
+        try:
+            receipt = _save_receipt(file)
+        except ValueError as e:
+            flash(str(e), "error")
+            return redirect(url_for("payments.detail", pay_id=pay_id))
+    msg, new_id = mark_paid(db, payment, paid_amount, f.get("method", ""), paid_at, commission, receipt,
+                            f.get("remainder"))
     db.commit()
     flash(msg, "success")
     return redirect(url_for("payments.detail", pay_id=new_id or pay_id))
@@ -361,11 +391,8 @@ def receipt(pay_id):
     payment = _get_payment(pay_id)
     if not payment["receipt_path"]:
         abort(404)
-    return send_from_directory(
-        current_app.config["UPLOAD_DIR"], payment["receipt_path"],
-        download_name=payment["receipt_name"] or payment["receipt_path"],
-        as_attachment=request.args.get("indir") == "1",
-    )
+    return send_upload(current_app.config["UPLOAD_DIR"], payment["receipt_path"], payment["receipt_name"],
+                       download=request.args.get("indir") == "1")
 
 
 @bp.route("/odemeler/<int:pay_id>/geri-al", methods=["POST"])

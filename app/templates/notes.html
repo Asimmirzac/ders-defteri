@@ -1,11 +1,35 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf %}
 {% block title %}Notlar{% endblock %}
+
+{% macro note_fields(n=None, preset_sid=0) %}
+  <div class="row note-opts">
+    <div class="field">
+      <label>Öğrenci</label>
+      <select name="student_id">
+        <option value="">— Genel —</option>
+        {% for s in students %}<option value="{{ s.id }}" {{ 'selected' if (n and n.student_id == s.id) or (not n and preset_sid == s.id) }}>{{ s.name }} · {{ s.parent_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Kime</label>
+      <select name="assignee_id">
+        <option value="">— Herkes —</option>
+        {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if n and n.assignee_id == u.id }}>{{ u.name }}{{ ' (siz)' if u.id == g.user.id }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Hatırlatma tarihi</label>
+      <input type="date" name="due_date" value="{{ n.due_date if n and n.due_date else '' }}">
+    </div>
+  </div>
+{% endmacro %}
+
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Notlar</h1>
-    <div class="muted small">Enes Hoca ile ortak notlar. Herkes ekleyebilir, düzenleyebilir ve tamamlandı işaretleyebilir.</div>
+    <div class="muted small">Ortak notlar. Bir öğrenciye bağlayabilir, birine atayabilir ve tarih verebilirsiniz; atanan kişiye Telegram'dan haber gider, günü gelen notlar sabah özetinde hatırlatılır.</div>
   </div>
 </div>
 
@@ -15,7 +39,8 @@
     <div class="field" style="margin-bottom:10px">
       <textarea name="body" rows="3" placeholder="Yeni not yazın… (ör. Ali'nin cuma dersi 16:00'ya alındı)" required></textarea>
     </div>
-    <div class="form-actions" style="justify-content:space-between;align-items:center">
+    {{ note_fields(preset_sid=sid) }}
+    <div class="form-actions" style="justify-content:space-between;align-items:center;margin-top:0">
       <label class="check"><input type="checkbox" name="pinned" value="1"> Üste sabitle</label>
       <button class="btn primary">{{ icon('plus') }} Not ekle</button>
     </div>
@@ -23,41 +48,58 @@
 </div>
 
 <div class="toolbar">
+  {% set base = {'kime': 'ben' if mine else None, 'ogrenci': sid or None, 'q': q or None} %}
   <div class="tabs">
-    <a href="?goster=acik" class="{{ 'active' if show == 'acik' }}">Açık</a>
-    <a href="?goster=tamam" class="{{ 'active' if show == 'tamam' }}">Tamamlanan</a>
-    <a href="?goster=tumu" class="{{ 'active' if show == 'tumu' }}">Tümü</a>
+    <a href="{{ url_for('notes.index', goster='acik', **base) }}" class="{{ 'active' if show == 'acik' }}">Açık <span class="count">{{ counts.open or 0 }}</span></a>
+    <a href="{{ url_for('notes.index', goster='gunu', **base) }}" class="{{ 'active' if show == 'gunu' }}">Günü gelen{% if counts.due %} <span class="count warn">{{ counts.due }}</span>{% endif %}</a>
+    <a href="{{ url_for('notes.index', goster='tamam', **base) }}" class="{{ 'active' if show == 'tamam' }}">Tamamlanan</a>
+    <a href="{{ url_for('notes.index', goster='tumu', **base) }}" class="{{ 'active' if show == 'tumu' }}">Tümü</a>
   </div>
+  <form method="get" class="note-filter">
+    <input type="hidden" name="goster" value="{{ show }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Notlarda ara…" aria-label="Notlarda ara">
+    <select name="ogrenci" onchange="this.form.submit()" aria-label="Öğrenci">
+      <option value="">Tüm öğrenciler</option>
+      {% for s in students %}<option value="{{ s.id }}" {{ 'selected' if sid == s.id }}>{{ s.name }}</option>{% endfor %}
+    </select>
+    <label class="check small"><input type="checkbox" name="kime" value="ben" {{ 'checked' if mine }} onchange="this.form.submit()"> Bana atanan{% if counts.mine %} ({{ counts.mine }}){% endif %}</label>
+  </form>
 </div>
 
 {% for n in notes %}
-  <div class="card note {{ 'pinned' if n.pinned }} {{ 'done' if n.done }}">
+  {% set overdue = not n.done and n.due_date and n.due_date < today %}
+  {% set due_today = not n.done and n.due_date == today %}
+  <div class="card note {{ 'pinned' if n.pinned }} {{ 'done' if n.done }} {{ 'overdue' if overdue }}">
     <div class="note-meta">
-      <span><strong>{{ n.author }}</strong> · {{ n.created_at | tarihsaat }}{% if n.updated_at %} <span class="muted">(düzenlendi)</span>{% endif %}</span>
-      <span>
+      <span class="muted"><strong class="note-author">{{ n.author }}</strong> · {{ n.created_at | tarihsaat }}{% if n.updated_at %} · düzenlendi{% endif %}</span>
+      <span class="note-tags">
+        {% if n.student_name %}<a class="chip" href="{{ url_for('notes.index', goster=show, ogrenci=n.student_id) }}"><span class="dot" style="background:{{ n.student_color }}"></span>{{ n.student_name }}</a>{% endif %}
+        {% if n.assignee %}<span class="chip">→ {{ n.assignee }}</span>{% endif %}
+        {% if n.due_date %}<span class="badge {{ 'overdue' if overdue else 'pending' if due_today else 'info' }}">{{ 'Gecikti · ' if overdue else 'Bugün · ' if due_today else '' }}{{ n.due_date | tarih }}</span>{% endif %}
         {% if n.pinned %}<span class="badge info">Sabit</span>{% endif %}
-        {% if n.done %}<span class="badge paid">Tamamlandı</span>{% endif %}
+        {% if n.done %}<span class="badge paid">Tamamlandı{% if n.done_at %} · {{ n.done_at | tarih }}{% endif %}</span>{% endif %}
       </span>
     </div>
     <div class="note-body">{{ n.body }}</div>
-    <details class="box">
-      <summary class="small muted">Düzenle</summary>
-      <form method="post" action="{{ url_for('notes.edit', nid=n.id) }}" style="margin-top:8px">
-        {{ csrf() }}
-        <div class="field"><textarea name="body" rows="3" required>{{ n.body }}</textarea></div>
-        <button class="btn primary sm">Kaydet</button>
-      </form>
-    </details>
-    <div class="form-actions" style="margin-top:6px">
+    <div class="note-actions">
       <form method="post" action="{{ url_for('notes.toggle', nid=n.id, action='tamamla') }}" class="inline">
         {{ csrf() }}<button class="btn sm">{{ icon('check') }} {{ 'Tekrar aç' if n.done else 'Tamamlandı' }}</button></form>
       <form method="post" action="{{ url_for('notes.toggle', nid=n.id, action='sabitle') }}" class="inline">
         {{ csrf() }}<button class="btn sm">{{ 'Sabitlemeyi kaldır' if n.pinned else 'Sabitle' }}</button></form>
-      <form method="post" action="{{ url_for('notes.toggle', nid=n.id, action='sil') }}" class="inline" data-confirm="Not silinsin mi?">
+      <details class="note-edit">
+        <summary class="btn sm">{{ icon('edit') }} Düzenle</summary>
+        <form method="post" action="{{ url_for('notes.edit', nid=n.id) }}">
+          {{ csrf() }}
+          <div class="field"><textarea name="body" rows="3" required>{{ n.body }}</textarea></div>
+          {{ note_fields(n) }}
+          <button class="btn primary sm">Kaydet</button>
+        </form>
+      </details>
+      <form method="post" action="{{ url_for('notes.toggle', nid=n.id, action='sil') }}" class="inline" data-confirm="Not silinsin mi?" style="margin-left:auto">
         {{ csrf() }}<button class="btn sm danger">Sil</button></form>
     </div>
   </div>
 {% else %}
-  <div class="card"><p class="empty">{{ 'Açık not yok.' if show == 'acik' else 'Not yok.' }}</p></div>
+  <div class="card"><p class="empty">{{ 'Açık not yok.' if show == 'acik' else 'Günü gelen not yok.' if show == 'gunu' else 'Not yok.' }}</p></div>
 {% endfor %}
 {% endblock %}

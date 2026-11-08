@@ -150,10 +150,8 @@ def delete_lesson_files(db, lesson_ids):
 
 
 def send_lesson_file(row, download=False):
-    return send_from_directory(
-        current_app.config["UPLOAD_DIR"], row["path"], download_name=row["name"],
-        as_attachment=download, max_age=0,
-    )
+    from .files import send_upload
+    return send_upload(current_app.config["UPLOAD_DIR"], row["path"], row["name"], download=download)
 
 
 def files_by_lesson(db, lesson_ids):
@@ -297,10 +295,16 @@ def new():
 @bp.route("/dersler/program/<int:slot_id>")
 def from_slot(slot_id):
     db = get_db()
-    lesson = lesson_for_slot(db, slot_id)
+    lesson = lesson_for_slot(db, slot_id, create=False)
     if lesson is None:
-        abort(404)
-    db.commit()
+        # Kayıt yoksa oluşturulur; ama sadece site içinden gelindiyse (başka siteden bir bağlantı boş kayıt açamasın)
+        if request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+            return redirect(url_for("lessons.index"))
+        lesson = lesson_for_slot(db, slot_id)
+        if lesson is None:
+            abort(404)
+        log("Ders kaydı açıldı", lesson_label(lesson), "lesson", lesson["id"])
+        db.commit()
     return redirect(url_for("lessons.edit", lid=lesson["id"]))
 
 

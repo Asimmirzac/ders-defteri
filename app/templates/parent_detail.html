@@ -72,6 +72,21 @@
     <form method="post" action="{{ url_for('access.delete', uid=acc.id) }}" class="inline" data-confirm="Portal hesabı silinsin mi?">{{ csrf() }}<button class="btn sm danger">Sil</button></form>
   </span>
 {% endmacro %}
+<div class="card" id="notlar">
+  <div class="card-head"><h2>{{ icon('note') }} Açık notlar</h2>
+    {% if students %}<a class="small" href="{{ url_for('notes.index', ogrenci=students[0].id) }}">+ Not ekle / tümü →</a>{% endif %}</div>
+  {% for n in notes %}
+    <div class="note-mini {{ 'pinned' if n.pinned }}">
+      <div class="note-body">{{ n.body | truncate(300) }}</div>
+      <div class="small muted"><span class="dot" style="background:{{ n.student_color }}"></span>{{ n.student_name }} · {{ n.author }} · {{ n.created_at | tarihsaat }}
+        {%- if n.assignee %} · → {{ n.assignee }}{% endif %}
+        {%- if n.due_date %} · <span class="badge {{ 'overdue' if n.due_date < today else 'pending' if n.due_date == today else 'info' }}">{{ n.due_date | tarih }}</span>{% endif %}</div>
+    </div>
+  {% else %}
+    <p class="small muted" style="margin:0">Bu velinin öğrencileriyle ilgili açık not yok. Notlar sayfasında not eklerken öğrenci seçerseniz burada görünür.</p>
+  {% endfor %}
+</div>
+
 <div class="card" id="portal">
   <div class="card-head"><h2>Portal erişimi</h2><a class="small" href="{{ portal_url }}" target="_blank" rel="noopener">{{ portal_url }}</a></div>
   <p class="small muted" style="margin-top:0">Veli: çocuklarının programı, işlenen konular, PDF'ler ve ödemeler. Öğrenci: sadece programı ve işlenen konular (ödeme görmez).</p>

@@ -74,7 +74,10 @@
   {% for n in notes %}
     <div class="note-mini {{ 'pinned' if n.pinned }}">
       <div class="note-body">{{ n.body | truncate(240) }}</div>
-      <div class="small muted">{{ n.author }} · {{ n.created_at | tarihsaat }}</div>
+      <div class="small muted">{{ n.author }} · {{ n.created_at | tarihsaat }}
+        {%- if n.student_name %} · <span class="dot" style="background:{{ n.student_color }}"></span>{{ n.student_name }}{% endif %}
+        {%- if n.assignee %} · → {{ n.assignee }}{% endif %}
+        {%- if n.due_date %} · <span class="badge {{ 'overdue' if n.due_date < today else 'pending' if n.due_date == today else 'info' }}">{{ n.due_date | tarih }}</span>{% endif %}</div>
     </div>
   {% endfor %}
 </div>

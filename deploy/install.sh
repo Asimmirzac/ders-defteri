@@ -28,9 +28,9 @@ chmod 640 "$APP/.env"
 
 cp "$APP"/deploy/odemetakip*.service "$APP"/deploy/odemetakip*.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now odemetakip-backup.timer odemetakip-notify.timer
-systemctl enable odemetakip
-systemctl restart odemetakip
+systemctl enable --now odemetakip-backup.timer odemetakip-notify.timer odemetakip-ics.timer
+systemctl enable odemetakip odemetakip-bot
+systemctl restart odemetakip odemetakip-bot
 sleep 2
 systemctl --no-pager --lines=5 status odemetakip
 echo

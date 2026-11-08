@@ -1,12 +1,12 @@
 // Ödeme Takip service worker: uygulamanın telefona "ana ekrana ekle" ile kurulabilmesi için.
 // Kişisel veriler önbelleğe alınmaz; sadece CSS/JS/ikonlar ve bağlantı yokken gösterilecek sayfa saklanır.
-const CACHE = "odeme-takip-v1";
+const CACHE = "odeme-takip-v2";
 const OFFLINE_HTML = `<!doctype html><html lang="tr"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Bağlantı yok</title>
-<body style="font-family:system-ui;background:#11151f;color:#e6e9f2;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:20px">
+<body style="font-family:system-ui;background:#0e0e10;color:#ececee;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:20px">
 <div><div style="font-size:48px">📡</div><h1 style="font-size:20px">İnternet bağlantısı yok</h1>
-<p style="color:#9099b0">Bağlantı gelince sayfayı yenileyin.</p>
-<button onclick="location.reload()" style="padding:10px 18px;border-radius:9px;border:0;background:#3d6bff;color:#fff;font-weight:600">Yenile</button></div>`;
+<p style="color:#9b9ba4">Bağlantı gelince sayfayı yenileyin.</p>
+<button onclick="location.reload()" style="padding:10px 18px;border-radius:9px;border:0;background:#f4f4f5;color:#18181b;font-weight:600">Yenile</button></div>`;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.put("/__offline", new Response(OFFLINE_HTML, {

@@ -11,7 +11,8 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .audit import log
-from .db import get_db
+from .auth import bump_sessions
+from .db import get_db, get_settings
 from .holidays import days_info
 from .lessons import files_by_lesson, lesson_label, send_lesson_file
 from .main import parent_balance
@@ -47,7 +48,7 @@ def load_portal_user():
                WHERE pu.id = ?""",
             (uid,),
         ).fetchone()
-        if row is None or not row["active"] or not row["owner_active"]:
+        if row is None or not row["active"] or not row["owner_active"] or row["session_ver"] != session.get("sv", 0):
             session.pop("portal_uid", None)
         else:
             g.portal = dict(row)
@@ -101,9 +102,23 @@ def _week_slots(ids, monday):
     ).fetchall()
 
 
+def _merge_runs(slots):
+    """Art arda aynı öğrenci/türdeki saatleri tek satır yapar (yönetim programındaki birleşik bloklar gibi)."""
+    step = parse_int(get_settings()["slot_minutes"], 60) or 60
+    out = []
+    for s in sorted(slots, key=lambda s: (s["day"], s["student_id"], s["lesson_type"], s["start_min"])):
+        last = out[-1] if out else None
+        if last and (last["day"], last["student_id"], last["lesson_type"], last["end_min"]) == \
+                (s["day"], s["student_id"], s["lesson_type"], s["start_min"]):
+            last["end_min"] += step
+        else:
+            out.append(dict(s, end_min=s["start_min"] + step))
+    return sorted(out, key=lambda s: (s["day"], s["start_min"]))
+
+
 def _week_days(ids, monday):
     """Haftanın günleri: [{date, name, label, slots, info}]"""
-    slots = _week_slots(ids, monday)
+    slots = _merge_runs(_week_slots(ids, monday))
     dates = [monday + timedelta(days=i) for i in range(7)]
     info = days_info(get_db(), dates[0], dates[-1])
     out = []
@@ -148,6 +163,7 @@ def password():
             flash("Yeni şifreler eşleşmiyor.", "error")
         else:
             db.execute("UPDATE portal_users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
+            bump_sessions(db, "portal_users", user["id"], keep_current=True)
             log("Portal şifresi değiştirildi", user["username"], "portal", user["id"], user=_audit_user())
             db.commit()
             flash("Şifreniz değiştirildi.", "success")
@@ -203,7 +219,8 @@ def lessons():
 def file(fid):
     ids = _ids(_students())
     row = get_db().execute(
-        "SELECT f.*, l.student_id FROM lesson_files f JOIN lessons l ON l.id = f.lesson_id WHERE f.id = ?", (fid,)
+        "SELECT f.*, l.student_id FROM lesson_files f JOIN lessons l ON l.id = f.lesson_id "
+        "WHERE f.id = ? AND l.lesson_date <= ?", (fid, today_iso())  # listede görünmeyen gelecek dersler de kapalı
     ).fetchone()
     if row is None or row["student_id"] not in ids:
         abort(404)

@@ -4,74 +4,214 @@
 <div class="page-head">
   <div>
     <h1>Raporlar</h1>
-    <div class="muted small">Aylık tahsilat, komisyon ve ders saati özeti. Excel'de açılabilen CSV olarak indirilebilir.</div>
+    <div class="muted small">Seçilen dönemin tahsilat, komisyon, ders saati, öğrenci ve veli dökümü. Yazdırılabilir; tablolar Excel'de açılan CSV olarak indirilebilir.</div>
   </div>
-  <div class="form-actions">
-    <a class="btn" href="{{ url_for('reports.export_csv', ay=m, tur='tahsilat') }}">{{ icon('download') }} {{ label }} tahsilatları</a>
-    <a class="btn" href="{{ url_for('reports.export_csv', tur='odemeler') }}">{{ icon('download') }} Tüm ödemeler</a>
+  <div class="form-actions no-print">
+    <button type="button" class="btn" onclick="window.print()">{{ icon('print') }} Yazdır / PDF</button>
+    <details class="dropdown">
+      <summary class="btn primary">{{ icon('download') }} Excel (CSV)</summary>
+      <div class="dropdown-menu">
+        <a href="{{ url_for('reports.export_csv', tur='tahsilat', **q) }}">Tahsilatlar · {{ per.label }}</a>
+        <a href="{{ url_for('reports.export_csv', tur='ogrenci', **q) }}">Öğrenci özeti · {{ per.label }}</a>
+        <a href="{{ url_for('reports.export_csv', tur='veli', **q) }}">Veli özeti · {{ per.label }}</a>
+        <a href="{{ url_for('reports.export_csv', tur='dersler', **q) }}">Programdaki dersler · {{ per.label }}</a>
+        <a href="{{ url_for('reports.export_csv', tur='odemeler', **q) }}">Bu dönem oluşturulan ödemeler</a>
+        <a href="{{ url_for('reports.export_csv', tur='odemeler') }}">Tüm ödemeler (tüm zamanlar)</a>
+      </div>
+    </details>
   </div>
 </div>
 
-<div class="toolbar">
-  <a class="btn sm" href="?ay={{ prev }}">← {{ prev | ay }}</a>
-  <form method="get" class="inline"><input type="month" name="ay" value="{{ m }}" onchange="this.form.submit()" aria-label="Ay"></form>
-  {% if not is_current %}<a class="btn sm" href="?ay={{ next }}">{{ next | ay }} →</a>{% endif %}
+<div class="print-only print-head">
+  <strong>Rapor · {{ per.label }}</strong> <span class="muted">· oluşturuldu {{ generated }}</span>
+</div>
+
+<div class="card period-bar no-print">
+  <div class="tabs">
+    <a href="{{ url_for('reports.index', ay=this_month) }}" class="{{ 'active' if per.mode == 'ay' }}">Aylık</a>
+    <a href="{{ url_for('reports.index', yil=this_year) }}" class="{{ 'active' if per.mode == 'yil' }}">Yıllık</a>
+    <a href="#aralik" onclick="document.getElementById('range-form').hidden=false;return false" class="{{ 'active' if per.mode == 'aralik' }}">Tarih aralığı</a>
+  </div>
+  <div class="period-nav">
+    {% if per.prev %}<a class="btn sm" href="{{ url_for('reports.index', **per.prev) }}" title="Önceki">←</a>{% endif %}
+    <strong>{{ per.label }}</strong>
+    {% if per.next and not per.is_current %}<a class="btn sm" href="{{ url_for('reports.index', **per.next) }}" title="Sonraki">→</a>{% endif %}
+  </div>
+  {% if per.mode == 'ay' %}
+    <form method="get" class="inline"><input type="month" name="ay" value="{{ per.m }}" onchange="this.form.submit()" aria-label="Ay"></form>
+  {% elif per.mode == 'yil' %}
+    <form method="get" class="inline"><select name="yil" onchange="this.form.submit()" aria-label="Yıl" style="width:auto">
+      {% for y in range(this_year, this_year - 6, -1) %}<option value="{{ y }}" {{ 'selected' if per.year == y }}>{{ y }}</option>{% endfor %}
+    </select></form>
+  {% endif %}
+  <form method="get" id="range-form" class="range-form" {{ 'hidden' if per.mode != 'aralik' }}>
+    <input type="date" name="bas" value="{{ per.bas or '' }}" required aria-label="Başlangıç">
+    <span class="muted">–</span>
+    <input type="date" name="bit" value="{{ per.bit or '' }}" required aria-label="Bitiş">
+    <button class="btn sm primary">Göster</button>
+  </form>
 </div>
 
 <div class="stats">
-  <div class="stat"><div class="label">{{ label }} tahsilat</div><div class="value" style="color:var(--success)">{{ total_paid | money }}</div><div class="sub">{{ paid | length }} ödeme</div></div>
-  <div class="stat accent"><div class="label">{{ label }} komisyonum</div><div class="value">{{ total_commission | money }}</div><div class="sub">Bana ödenen: {{ payouts | money }}</div></div>
-  <div class="stat"><div class="label">Bu ay oluşturulan ödemeler</div><div class="value">{{ created.s | money }}</div><div class="sub">{{ created.c }} kayıt</div></div>
-  <div class="stat"><div class="label">Bu ay girilen ders saati</div><div class="value">{{ (created.on_h + created.in_h) | qty }} saat</div><div class="sub">{{ created.on_h | qty }} online · {{ created.in_h | qty }} yüz yüze</div></div>
+  <div class="stat"><div class="label">Tahsilat</div><div class="value" style="color:var(--success)">{{ stats.collected | money }}</div>
+    <div class="sub">{{ stats.paid_count }} ödeme{% if stats.avg_days is not none %} · ort. {{ '%.0f' | format(stats.avg_days) }} günde ödendi{% endif %}</div></div>
+  <div class="stat accent"><div class="label">Komisyonum</div><div class="value">{{ stats.commission | money }}</div>
+    <div class="sub">Bu dönem bana ödenen: {{ stats.payouts | money }}</div></div>
+  <div class="stat"><div class="label">Oluşturulan ödemeler</div><div class="value">{{ stats.billed | money }}</div>
+    <div class="sub">{{ stats.billed_count }} kayıt{% if stats.rate is not none %} · %{{ '%.0f' | format(stats.rate) }}'i tahsil edildi{% endif %}</div></div>
+  <div class="stat"><div class="label">Programdaki ders</div><div class="value">{{ stats.program_hours | qty }} saat</div>
+    <div class="sub">{{ stats.program_online | qty }} online · {{ (stats.program_hours - stats.program_online) | qty }} yüz yüze</div></div>
+  <div class="stat"><div class="label">Ödemeye yazılan saat</div><div class="value">{{ (stats.billed_online + stats.billed_inperson) | qty }} saat</div>
+    <div class="sub">{{ stats.billed_online | qty }} online · {{ stats.billed_inperson | qty }} yüz yüze</div></div>
+  <div class="stat"><div class="label">Saat başı ortalama tahsilat</div><div class="value">{{ stats.per_hour | money if stats.per_hour else '—' }}</div>
+    <div class="sub">Tahsilat ÷ ödenen ders saati</div></div>
+  <div class="stat"><div class="label">Açık alacak (bugün)</div><div class="value">{{ stats.open_total | money }}</div>
+    <div class="sub">{{ stats.open_count }} bekleyen ödeme</div></div>
+  <div class="stat"><div class="label">Geciken (bugün)</div><div class="value" style="color:{{ 'var(--danger)' if stats.overdue_total else 'inherit' }}">{{ stats.overdue_total | money }}</div>
+    <div class="sub">{{ overdue | length }} ödeme</div></div>
 </div>
 
-<div class="grid grid-2">
-  <div class="card">
-    <h2>Öğrenci bazında ({{ label }})</h2>
+<div class="card">
+  <div class="card-head"><h2>Aylık tahsilat (son 12 ay)</h2><span class="small muted">Çubuğun üzerine gelince ayrıntı görünür</span></div>
+  <div class="bars" role="img" aria-label="Son 12 ayın aylık tahsilatı">
+    {% for t in trend %}
+      <div class="bar-col {{ 'current' if (per.mode == 'ay' and t.m == per.m) else '' }}" title="{{ t.full }}: {{ t.paid | money }} tahsilat · {{ t.count }} ödeme · komisyon {{ t.commission | money }} · {{ t.hours | qty }} saat ders">
+        <div class="bar-val">{% if t.paid and (loop.last or t.pct == 100) %}{{ t.paid | money }}{% endif %}</div>
+        <div class="bar-track"><span style="height:{{ t.pct }}%"></span></div>
+        <div class="bar-label">{{ t.label }}</div>
+      </div>
+    {% endfor %}
+  </div>
+  <details class="box" style="margin-top:10px">
+    <summary class="small">Tablo olarak göster</summary>
     <div class="table-wrap">
     <table>
-      <thead><tr><th>Öğrenci</th><th class="right">Saat</th><th class="right">Tahsilat</th><th class="right">Komisyon</th></tr></thead>
+      <thead><tr><th>Ay</th><th class="right">Tahsilat</th><th class="right">Ödeme</th><th class="right">Komisyon</th><th class="right">Programdaki ders</th></tr></thead>
       <tbody>
-      {% for e in by_student %}
-        <tr>
-          <td><span class="dot" style="background:{{ e.color }}"></span>{{ e.name }}<div class="small muted">{{ e.parent }}</div></td>
-          <td class="right small nowrap">{{ e.on | qty }} on · {{ e.inp | qty }} yy</td>
-          <td class="right nowrap">{{ e.paid | money }}</td>
-          <td class="right nowrap" style="color:var(--success)">{{ e.commission | money }}</td>
-        </tr>
-      {% else %}
-        <tr><td colspan="4" class="empty">Bu ay tahsilat yok.</td></tr>
+      {% for t in trend | reverse %}
+        <tr><td><a href="{{ url_for('reports.index', ay=t.m) }}">{{ t.full }}</a></td><td class="right">{{ t.paid | money }}</td><td class="right">{{ t.count }}</td>
+          <td class="right">{{ t.commission | money }}</td><td class="right">{{ t.hours | qty }} saat</td></tr>
       {% endfor %}
       </tbody>
     </table>
     </div>
-  </div>
-  <div>
-    <div class="card">
-      <h2>Ödeme yöntemleri</h2>
-      {% for k, v in methods.items() %}
-        <div class="row-between"><span>{{ k }}</span><strong>{{ v | money }}</strong></div>
-      {% else %}
-        <p class="empty">—</p>
-      {% endfor %}
-    </div>
-    <div class="card">
-      <h2>Veli bakiyeleri (bugün)</h2>
-      <p class="small muted">Eksik / fazla ödemelerden kalan ve henüz bir ödemeye aktarılmamış tutarlar.</p>
-      {% for d in debts %}
-        <div class="row-between">
-          <a href="{{ url_for('main.parent_detail', pid=d.id) }}">{{ d.name }}</a>
-          {% if d.balance > 0 %}<span class="badge overdue">{{ d.balance | money }} borç</span>{% else %}<span class="badge paid">{{ (-d.balance) | money }} alacak</span>{% endif %}
-        </div>
-      {% else %}
-        <p class="empty">Açık bakiye yok.</p>
-      {% endfor %}
-    </div>
+  </details>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Öğrenci bazında</h2><a class="small no-print" href="{{ url_for('reports.export_csv', tur='ogrenci', **q) }}">{{ icon('download') }} CSV</a></div>
+  <p class="small muted" style="margin-top:-6px">“Fark”: programdaki saat − ödemeye yazılan saat. Artı değer henüz ödemesi oluşturulmamış dersler olabilir (ödemeler derslere birebir bağlı olmadığından yaklaşıktır).</p>
+  <div class="table-wrap">
+  <table class="report-table">
+    <thead><tr><th>Öğrenci</th><th class="right">Programdaki saat</th><th class="right">Ödemeye yazılan</th><th class="right">Fark</th>
+      <th class="right">Oluşturulan</th><th class="right">Tahsilat</th><th class="right">Komisyon</th><th class="right">Saat başı</th><th class="right">Ort. ödeme</th></tr></thead>
+    <tbody>
+    {% for x in students %}
+      <tr>
+        <td><span class="dot" style="background:{{ x.color }}"></span><strong>{{ x.name }}</strong><div class="small muted"><a href="{{ url_for('main.parent_detail', pid=x.parent_id) }}">{{ x.parent }}</a></div></td>
+        <td class="right nowrap">{{ x.prog | qty }}<div class="small muted">{{ x.prog_on | qty }} on · {{ x.prog_in | qty }} yy</div></td>
+        <td class="right nowrap">{{ x.bill | qty }}</td>
+        <td class="right nowrap">{% if x.gap > 0.005 %}<span class="badge pending">+{{ x.gap | qty }}</span>{% elif x.gap < -0.005 %}<span class="muted">{{ x.gap | qty }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
+        <td class="right nowrap">{{ x.billed | money }}</td>
+        <td class="right nowrap"><strong>{{ x.paid | money }}</strong>{% if x.paid_count %}<div class="small muted">{{ x.paid_count }} ödeme</div>{% endif %}</td>
+        <td class="right nowrap" style="color:var(--success)">{{ x.commission | money }}</td>
+        <td class="right nowrap">{{ x.per_hour | money if x.per_hour else '—' }}</td>
+        <td class="right nowrap small">{{ ('%.0f' | format(x.days)) ~ ' gün' if x.days is not none else '—' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="empty">Bu dönemde ders veya ödeme yok.</td></tr>
+    {% endfor %}
+    </tbody>
+    {% if students %}
+    <tfoot><tr>
+      <th>Toplam</th>
+      <th class="right">{{ students | sum(attribute='prog') | qty }}</th>
+      <th class="right">{{ students | sum(attribute='bill') | qty }}</th>
+      <th class="right">{{ (students | sum(attribute='gap')) | round(2) | qty }}</th>
+      <th class="right">{{ students | sum(attribute='billed') | money }}</th>
+      <th class="right">{{ students | sum(attribute='paid') | money }}</th>
+      <th class="right">{{ students | sum(attribute='commission') | money }}</th>
+      <th></th><th></th>
+    </tr></tfoot>
+    {% endif %}
+  </table>
   </div>
 </div>
 
 <div class="card">
-  <h2>{{ label }} tahsilatları</h2>
+  <div class="card-head"><h2>Veli bazında</h2><a class="small no-print" href="{{ url_for('reports.export_csv', tur='veli', **q) }}">{{ icon('download') }} CSV</a></div>
+  <div class="table-wrap">
+  <table class="report-table">
+    <thead><tr><th>Veli</th><th class="right">Ders saati</th><th class="right">Oluşturulan</th><th class="right">Tahsilat</th><th class="right">Komisyon</th>
+      <th class="right">Bekleyen (bugün)</th><th class="right">Bakiye (bugün)</th></tr></thead>
+    <tbody>
+    {% for p in parents %}
+      <tr>
+        <td><a href="{{ url_for('main.parent_detail', pid=p.id) }}"><strong>{{ p.name }}</strong></a><div class="small muted">{{ p.students | join(', ') }}</div></td>
+        <td class="right nowrap">{{ p.prog | qty }}</td>
+        <td class="right nowrap">{{ p.billed | money }}</td>
+        <td class="right nowrap"><strong>{{ p.paid | money }}</strong></td>
+        <td class="right nowrap" style="color:var(--success)">{{ p.commission | money }}</td>
+        <td class="right nowrap">{{ p.pending | money if p.pending else '—' }}</td>
+        <td class="right nowrap">{% if p.balance > 0 %}<span class="badge overdue">{{ p.balance | money }} borç</span>{% elif p.balance < 0 %}<span class="badge paid">{{ (-p.balance) | money }} alacak</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">Bu dönemde kayıt yok.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Gün bazında ders saati</h2>
+    {% for w in weekdays %}
+      <div class="hbar-row" title="{{ w.day }}: {{ w.hours | qty }} saat">
+        <span class="hbar-label">{{ w.day }}</span>
+        <span class="hbar-track"><span style="width:{{ w.pct }}%"></span></span>
+        <span class="hbar-val">{{ w.hours | qty }} sa</span>
+      </div>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <h2>Ödeme yöntemleri</h2>
+    {% for k, v in methods.items() %}
+      <div class="row-between"><span>{{ k }}</span><strong>{{ v | money }}</strong></div>
+    {% else %}
+      <p class="empty">Bu dönemde tahsilat yok.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Geciken ödemeler (bugün)</h2>
+    {% for p in overdue %}
+      <div class="row-between clickable" data-href="{{ url_for('payments.detail', pay_id=p.id) }}" style="cursor:pointer">
+        <span><span class="dot" style="background:{{ p.color }}"></span>{{ p.parent_name }} <span class="small muted">· {{ p.student_name }} · {{ p.due_date | tarih }}</span></span>
+        <strong>{{ p.amount | money }}</strong>
+      </div>
+    {% else %}
+      <p class="empty">Geciken ödeme yok.</p>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <h2>Veli bakiyeleri (bugün)</h2>
+    <p class="small muted">Eksik / fazla ödemelerden kalan ve henüz bir ödemeye aktarılmamış tutarlar.</p>
+    {% for d in debts %}
+      <div class="row-between">
+        <a href="{{ url_for('main.parent_detail', pid=d.id) }}">{{ d.name }}</a>
+        {% if d.balance > 0 %}<span class="badge overdue">{{ d.balance | money }} borç</span>{% else %}<span class="badge paid">{{ (-d.balance) | money }} alacak</span>{% endif %}
+      </div>
+    {% else %}
+      <p class="empty">Açık bakiye yok.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Tahsilatlar · {{ per.label }}</h2><a class="small no-print" href="{{ url_for('reports.export_csv', tur='tahsilat', **q) }}">{{ icon('download') }} CSV</a></div>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Tarih</th><th>Veli / Öğrenci</th><th>Yöntem</th><th class="right">Tutar</th><th class="right">Ödenen</th><th class="right">Komisyon</th></tr></thead>
@@ -89,6 +229,10 @@
       <tr><td colspan="6" class="empty">Kayıt yok.</td></tr>
     {% endfor %}
     </tbody>
+    {% if paid %}
+    <tfoot><tr><th colspan="3">Toplam</th><th class="right">{{ paid | sum(attribute='amount') | money }}</th>
+      <th class="right">{{ paid | sum(attribute='paid_amount') | money }}</th><th class="right">{{ paid | sum(attribute='commission_amount') | money }}</th></tr></tfoot>
+    {% endif %}
   </table>
   </div>
 </div>

@@ -1,0 +1,9 @@
+[Unit]
+Description=Odeme Takip iCal aktarimi - 15 dakikada bir (adres girilmemisse hicbir sey yapmaz)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

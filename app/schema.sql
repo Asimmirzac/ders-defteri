@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS users (
     username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
     full_name     TEXT NOT NULL DEFAULT '',
     password_hash TEXT NOT NULL,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    session_ver   INTEGER NOT NULL DEFAULT 0  -- artınca eski oturumlar geçersiz olur
 );
 
 -- Veliler
@@ -122,7 +123,11 @@ CREATE TABLE IF NOT EXISTS notes (
     pinned     INTEGER NOT NULL DEFAULT 0,
     done       INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-    updated_at TEXT
+    updated_at TEXT,
+    student_id  INTEGER REFERENCES students(id) ON DELETE SET NULL,  -- isteğe bağlı: notun ilgili olduğu öğrenci
+    assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL,     -- isteğe bağlı: notun atandığı kişi
+    due_date    TEXT,                                                -- isteğe bağlı: hatırlatma tarihi
+    done_at     TEXT
 );
 
 -- İşlem geçmişi
@@ -181,11 +186,36 @@ CREATE TABLE IF NOT EXISTS portal_users (
     student_id    INTEGER REFERENCES students(id) ON DELETE CASCADE,
     active        INTEGER NOT NULL DEFAULT 1,
     last_login    TEXT,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    session_ver   INTEGER NOT NULL DEFAULT 0
 );
 
 -- Google Takvim'e gönderilemeyen silmeler (senkron sırasında Google'dan da silinir)
 CREATE TABLE IF NOT EXISTS gcal_trash (
     event_id   TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+-- Telegram: botu kullanabilen sohbetler (kişinin özel sohbeti ya da ortak grup)
+CREATE TABLE IF NOT EXISTS telegram_chats (
+    chat_id    TEXT PRIMARY KEY,
+    user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,  -- NULL: ortak sohbet (grup)
+    title      TEXT NOT NULL DEFAULT '',
+    daily      INTEGER NOT NULL DEFAULT 1,                       -- sabah özeti gönderilsin mi
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+-- Telegram bağlantı kodları (tek kullanımlık, 15 dakika geçerli)
+CREATE TABLE IF NOT EXISTS telegram_codes (
+    code       TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL
+);
+
+-- Yeni portal şifresinin bir kez gösterilmesi için kısa ömürlü kayıt (oturum çerezinde şifre durmasın)
+CREATE TABLE IF NOT EXISTS portal_creds (
+    token      TEXT PRIMARY KEY,
+    parent_id  INTEGER NOT NULL,
+    payload    TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );

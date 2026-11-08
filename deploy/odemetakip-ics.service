@@ -1,0 +1,10 @@
+[Unit]
+Description=Odeme Takip dis takvimden (iCal) dolu saat aktarimi
+
+[Service]
+Type=oneshot
+User=odemetakip
+Group=odemetakip
+WorkingDirectory=/opt/odemetakip
+EnvironmentFile=/opt/odemetakip/.env
+ExecStart=/opt/odemetakip/.venv/bin/python manage.py ics-sync

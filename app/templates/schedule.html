@@ -4,7 +4,8 @@
 <div class="page-head">
   <div>
     <h1>Haftalık program</h1>
-    <div class="muted small">Her haftanın programı ayrıdır. Öğrenciyi veya “Dolu” kutusunu soldan sürükleyip saate bırakın. Taşımak için sürükleyin, düzenlemek için tıklayın, <strong>silmek için sağ tıklayın</strong> (telefonda uzun basın) ya da çöpe atın.</div>
+    <div class="muted small">Her haftanın programı ayrıdır. Öğrenciyi veya “Dolu” kutusunu soldan sürükleyip saate bırakın. Art arda saatler tek blok olur;
+      <strong>süreyi değiştirmek için bloğun alt kenarını aşağı/yukarı çekin</strong>. Taşımak için sürükleyin, düzenlemek için tıklayın, silmek için sağ tıklayın (telefonda uzun basın) ya da çöpe atın.</div>
   </div>
   <div class="form-actions">
     <button class="btn primary" id="export-png">{{ icon('image') }} PNG indir</button>
@@ -73,7 +74,7 @@
         <div class="export-title">Haftalık Ders Programı · {{ label }}</div>
         <div class="sched-grid" id="grid" data-week="{{ monday }}"
              data-start="{{ start }}" data-end="{{ end }}" data-slot="{{ slot }}"
-             style="grid-template-columns: 62px repeat(7, minmax(92px, 1fr));"></div>
+             style="grid-template-columns: 58px repeat(7, minmax(92px, 1fr));"></div>
         <div class="legend" id="legend"></div>
       </div>
     </div>
@@ -91,9 +92,15 @@
           <option value="online">Online</option>
         </select>
       </div>
-      <div class="field">
-        <label>Not</label>
-        <input type="text" id="dlg-note" maxlength="200" placeholder="ör. Matematik">
+      <div class="row">
+        <div class="field">
+          <label for="dlg-blocks">Süre</label>
+          <select id="dlg-blocks"></select>
+        </div>
+        <div class="field">
+          <label for="dlg-note">Not</label>
+          <input type="text" id="dlg-note" maxlength="200" placeholder="ör. Matematik">
+        </div>
       </div>
       <div class="field">
         <label for="dlg-topic">Derste işlenen konu</label>
@@ -112,23 +119,20 @@
   <form method="dialog">
     <div class="dlg-body">
       <h2 id="busy-title">Dolu</h2>
-      <div class="field">
-        <label>Açıklama</label>
+      <p class="small muted" id="busy-ext" hidden>Bu dolu saat bağlı dış takvimden (Google Takvim) geliyor. Değiştirmek için oradaki etkinliği düzenleyin.</p>
+      <div class="field" data-edit>
+        <label for="busy-dlg-label">Açıklama</label>
         <input type="text" id="busy-dlg-label" maxlength="60" placeholder="ör. Okul">
       </div>
-      <div class="field">
-        <label>Sonraki saatleri de dolu yap</label>
-        <select id="busy-dlg-extend">
-          <option value="0">Hayır</option>
-          {% for n in range(1, 9) %}<option value="{{ n }}">+{{ n }} blok ({{ (n * slot / 60) | qty }} saat)</option>{% endfor %}
-          <option value="48">Gün sonuna kadar</option>
-        </select>
+      <div class="field" data-edit>
+        <label for="busy-dlg-blocks">Süre</label>
+        <select id="busy-dlg-blocks"></select>
       </div>
     </div>
     <div class="dlg-actions">
-      <button value="delete" class="btn danger" style="margin-right:auto">Sil</button>
-      <button value="cancel" class="btn">Vazgeç</button>
-      <button value="save" class="btn primary">Kaydet</button>
+      <button value="delete" class="btn danger" style="margin-right:auto" data-edit>Sil</button>
+      <button value="cancel" class="btn">Kapat</button>
+      <button value="save" class="btn primary" data-edit>Kaydet</button>
     </div>
   </form>
 </dialog>
@@ -136,5 +140,5 @@
 {% block scripts %}
 <script>window.DAYS = {{ DAYS | tojson }};</script>
 <script src="{{ url_for('static', filename='vendor/html2canvas.min.js') }}"></script>
-<script src="{{ url_for('static', filename='js/schedule.js') }}?v=8"></script>
+<script src="{{ url_for('static', filename='js/schedule.js') }}?v=10"></script>
 {% endblock %}

@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 
@@ -207,6 +208,16 @@ class AppFlowTest(unittest.TestCase):
         r = self.c.post(f"/veliler/{pid}/portal", data={"_csrf": t})
         self.assertEqual(r.status_code, 302)
         self.assertIn("Kullanıcı adı:", self.c.get(f"/veliler/{pid}").get_data(as_text=True))
+
+        # Birleşik blok: dersi 2 saate uzat, öğrenciye bağlı not, raporlar ve takvim linki
+        r = self.c.post("/api/program/blok", json={"ids": [lesson_id], "blocks": 2}, headers=h)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(len(self.c.get("/api/program").get_json()["slots"]), 2)
+        self.c.post("/notlar", data={"_csrf": t, "body": "Veliyle görüşülecek", "student_id": st["id"]})
+        self.assertIn("Veliyle görüşülecek", self.c.get(f"/veliler/{pid}").get_data(as_text=True))
+        self.assertEqual(self.c.get("/raporlar?yil=" + date.today().strftime("%Y")).status_code, 200)
+        self.c.post("/ayarlar/takvim/link", data={"_csrf": t, "action": "olustur"})
+        self.assertIn("/takvim/", self.c.get("/ayarlar").get_data(as_text=True))
 
         # Tüm sayfalar açılıyor
         self.assertIn("/dersler/", self.c.get(f"/dersler/program/{lesson_id}").headers["Location"])

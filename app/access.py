@@ -1,4 +1,5 @@
 """Personel tarafı: veli / öğrenci portal hesaplarını yönetme (oluştur, şifre sıfırla, aç/kapat, sil)."""
+import json
 import re
 import secrets
 
@@ -6,7 +7,7 @@ from flask import Blueprint, abort, flash, redirect, request, session, url_for
 from werkzeug.security import generate_password_hash
 
 from .audit import log
-from .auth import username_taken
+from .auth import bump_sessions, username_taken
 from .db import PORTAL_TEMPLATE, get_db, get_settings
 
 bp = Blueprint("access", __name__)
@@ -51,9 +52,29 @@ def credential_message(name, username, password, role="parent"):
 
 
 def _remember(pid, name, username, password, role="parent"):
-    """Yeni şifre bir kez, veli sayfasında gösterilir (veritabanında sadece özeti tutulur)."""
-    session["portal_cred"] = {"pid": pid, "name": name, "username": username,
-                              "message": credential_message(name, username, password, role)}
+    """Yeni şifre bir kez, veli sayfasında gösterilir. Şifreli mesaj çereze değil sunucuya (kısa ömürlü,
+    ilk gösterimde silinen bir kayda) yazılır; oturum çerezinde sadece rastgele bir anahtar durur."""
+    db = get_db()
+    token = secrets.token_urlsafe(16)
+    db.execute("DELETE FROM portal_creds WHERE created_at < datetime('now', 'localtime', '-1 hour')")
+    db.execute("INSERT INTO portal_creds(token, parent_id, payload) VALUES (?, ?, ?)",
+               (token, pid, json.dumps({"pid": pid, "name": name, "username": username,
+                                        "message": credential_message(name, username, password, role)})))
+    db.commit()
+    session["portal_cred"] = token
+
+
+def pop_credential(db, pid):
+    """Veli sayfasında bir kez gösterilecek giriş bilgisi (yoksa None); okununca silinir."""
+    token = session.pop("portal_cred", None)
+    if not isinstance(token, str):
+        return None
+    row = db.execute("SELECT * FROM portal_creds WHERE token = ?", (token,)).fetchone()
+    if row is None:
+        return None
+    db.execute("DELETE FROM portal_creds WHERE token = ?", (token,))
+    db.commit()
+    return json.loads(row["payload"]) if row["parent_id"] == pid else None
 
 
 def _owner(db, row):
@@ -122,6 +143,7 @@ def reset(uid):
     pid, name, kind = _owner(db, row)
     password = new_password()
     db.execute("UPDATE portal_users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), uid))
+    bump_sessions(db, "portal_users", uid)  # eski şifreyle açık kalan oturumlar kapanır
     log("Portal şifresi sıfırlandı", f"{name} ({kind}): {row['username']}", "portal", uid)
     db.commit()
     _remember(pid, name, row["username"], password, row["role"])
@@ -136,6 +158,8 @@ def toggle(uid):
     pid, name, kind = _owner(db, row)
     active = 0 if row["active"] else 1
     db.execute("UPDATE portal_users SET active = ? WHERE id = ?", (active, uid))
+    if not active:
+        bump_sessions(db, "portal_users", uid)
     log("Portal hesabı " + ("açıldı" if active else "kapatıldı"), f"{name} ({kind}): {row['username']}", "portal", uid)
     db.commit()
     flash(f"{name} portal erişimi {'açıldı' if active else 'kapatıldı'}.", "success")

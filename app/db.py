@@ -13,8 +13,18 @@ DEFAULT_SETTINGS = {
     "backup_limit_mb": "100",
     "telegram_enabled": "0",
     "telegram_token": "",
-    "telegram_chat_id": "",
+    "telegram_chat_id": "",          # eski tek sohbet ayarı (telegram_chats tablosuna taşındı)
+    "telegram_bot": "1",              # butonlu bot açık mı (systemd: odemetakip-bot)
+    "telegram_menu": "ozet,bugun,hafta,bekleyen,geciken,notlar,notekle,veli,rapor,komisyon,tahsilat,panel",
+    "telegram_bot_username": "",
+    "telegram_offset": "0",
+    "telegram_last_poll": "",
     "portal_url": "https://portal.eneskayar.com",
+    # Takvim aboneliği (ICS): dışa aktarma linki anahtarı (boş = kapalı) ve içe aktarılan dış takvim adresi
+    "ics_token": "",
+    "ics_import_url": "",
+    "ics_last_sync": "",
+    "ics_last_error": "",
     # Google Takvim (taslak): istemci bilgileri Google Cloud Console'dan
     "gcal_client_id": "",
     "gcal_client_secret": "",
@@ -121,6 +131,20 @@ def _migrate(conn):
         for col in cols_sql:
             if col.split()[0] not in tcols:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {col}")
+    # Oturum sürümü: şifre değişince / hesap kapatılınca eski oturumlar düşer
+    for table in ("users", "portal_users"):
+        if "session_ver" not in {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN session_ver INTEGER NOT NULL DEFAULT 0")
+    # Notlar: öğrenci, atanan kişi, hatırlatma tarihi
+    ncols = {r[1] for r in conn.execute("PRAGMA table_info(notes)")}
+    for col in ("student_id INTEGER REFERENCES students(id) ON DELETE SET NULL",
+                "assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL", "due_date TEXT", "done_at TEXT"):
+        if col.split()[0] not in ncols:
+            conn.execute(f"ALTER TABLE notes ADD COLUMN {col}")
+    # Telegram: eski tek "Chat ID" ayarı ortak sohbet olarak yeni tabloya taşınır
+    old_chat = conn.execute("SELECT value FROM settings WHERE key = 'telegram_chat_id'").fetchone()
+    if old_chat and old_chat[0] and not conn.execute("SELECT 1 FROM telegram_chats").fetchone():
+        conn.execute("INSERT INTO telegram_chats(chat_id, title) VALUES (?, 'Ana sohbet')", (old_chat[0],))
     conn.execute(
         "UPDATE message_templates SET name = ?, body = ? WHERE body = ?",
         ("Ödeme bilgisi", PAYMENT_TEMPLATE, OLD_DEFAULT_BODY),

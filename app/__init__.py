@@ -1,9 +1,11 @@
+import hmac
 import os
 import secrets
 from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask, abort, g, request, session
+from markupsafe import escape
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import db, utils
@@ -61,8 +63,9 @@ def create_app():
     @app.before_request
     def check_csrf():
         if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            token = request.form.get("_csrf") or request.headers.get("X-CSRF-Token")
-            if not token or token != session.get("_csrf"):
+            token = request.form.get("_csrf") or request.headers.get("X-CSRF-Token") or ""
+            expected = session.get("_csrf") or ""
+            if not token or not expected or not hmac.compare_digest(token.encode(), expected.encode()):
                 abort(400, "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin.")
 
     @app.after_request
@@ -70,6 +73,12 @@ def create_app():
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
+        if request.is_secure:  # canlıda (Cloudflare → https): tarayıcı siteye hep https ile gelsin
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        if resp.mimetype == "text/html":
+            # Satır içi betikleri bozmayan temel CSP: başka sitede çerçeveleme, form gönderme, eklenti, <base> yok
+            resp.headers.setdefault("Content-Security-Policy",
+                                    "frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'")
         # Arama motorları ve yapay zekâ botları indekslemesin
         resp.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai"
         return resp
@@ -102,9 +111,11 @@ def create_app():
     from .portal import bp as portal_bp
     from .access import bp as access_bp
     from .gcal import bp as gcal_bp
+    from .telegram import bp as telegram_bp
+    from .ics import bp as ics_bp
 
     for bp in (auth_bp, main_bp, payments_bp, commission_bp, schedule_bp, notes_bp, reports_bp, settings_bp,
-               public_bp, lessons_bp, portal_bp, access_bp, gcal_bp):
+               public_bp, lessons_bp, portal_bp, access_bp, gcal_bp, telegram_bp, ics_bp):
         app.register_blueprint(bp)
 
     from flask import render_template
@@ -118,7 +129,7 @@ def create_app():
             return {"error": e.description}, e.code
         msg = messages.get(e.code) if e.code in (404, 413) else e.description
         if g.get("user") is None:
-            return f"<h1>{e.code}</h1><p>{msg}</p><a href='/'>Ana sayfa</a>", e.code
+            return f"<h1>{e.code}</h1><p>{escape(msg)}</p><a href='/'>Ana sayfa</a>", e.code
         return render_template("error.html", code=e.code, message=msg), e.code
 
     return app

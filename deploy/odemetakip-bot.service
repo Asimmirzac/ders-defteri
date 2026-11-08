@@ -1,0 +1,22 @@
+[Unit]
+Description=Odeme Takip Telegram botu (butonlu menu, uzun sorgu)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=odemetakip
+Group=odemetakip
+WorkingDirectory=/opt/odemetakip
+EnvironmentFile=/opt/odemetakip/.env
+ExecStart=/opt/odemetakip/.venv/bin/python manage.py telegram-bot
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+ReadWritePaths=/var/lib/odemetakip
+MemoryMax=150M
+
+[Install]
+WantedBy=multi-user.target

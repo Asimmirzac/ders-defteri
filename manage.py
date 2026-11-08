@@ -3,7 +3,9 @@
     python manage.py create-user <kullanici_adi> [--name "Ad Soyad"]
     python manage.py set-password <kullanici_adi>
     python manage.py backup            # haftalık yedek (systemd timer bunu çalıştırır)
-    python manage.py notify            # günlük Telegram özeti (systemd timer bunu çalıştırır)
+    python manage.py notify            # günlük Telegram özeti, bağlı tüm sohbetlere (systemd timer bunu çalıştırır)
+    python manage.py telegram-bot      # butonlu Telegram botu (systemd: odemetakip-bot, sürekli çalışır)
+    python manage.py ics-sync          # dış takvimden (Google iCal adresi) dolu saatleri içe aktar (timer: 15 dk)
     python manage.py gcal-sync         # Google Takvim senkronu (taslak; bağlı değilse hiçbir şey yapmaz)
     python manage.py run               # geliştirme sunucusu (http://127.0.0.1:5000)
 """
@@ -17,8 +19,8 @@ from app import create_app
 from app.audit import log
 from app.backup import create_backup
 from app.db import connect, DEFAULT_SETTINGS
-from app.notify import daily_summary, send_message
-from app import gcal
+from app import gcal, ics, telegram
+from app.db import get_db
 
 
 def _ask_password():
@@ -46,6 +48,8 @@ def main():
     nt = sub.add_parser("notify")
     nt.add_argument("--force", action="store_true", help="Bildirim kapalı olsa da gönder")
     sub.add_parser("gcal-sync")
+    sub.add_parser("telegram-bot")
+    sub.add_parser("ics-sync")
     rn = sub.add_parser("run")
     rn.add_argument("--port", type=int, default=5000)
     args = parser.parse_args()
@@ -55,6 +59,10 @@ def main():
 
     if args.cmd == "run":
         app.run(host="127.0.0.1", port=args.port, debug=True)
+        return
+    if args.cmd == "telegram-bot":
+        print("Telegram botu başladı (durdurmak için Ctrl+C).", flush=True)
+        telegram.run_forever(app)
         return
 
     conn = connect(db_path)
@@ -70,7 +78,7 @@ def main():
         print(f"Kullanıcı oluşturuldu: {args.username}")
     elif args.cmd == "set-password":
         pw = _ask_password()
-        cur = conn.execute("UPDATE users SET password_hash = ? WHERE username = ?",
+        cur = conn.execute("UPDATE users SET password_hash = ?, session_ver = session_ver + 1 WHERE username = ?",
                            (generate_password_hash(pw), args.username))
         conn.commit()
         print("Şifre güncellendi." if cur.rowcount else "Kullanıcı bulunamadı.")
@@ -89,18 +97,16 @@ def main():
         s.update({r[0]: r[1] for r in conn.execute("SELECT key, value FROM settings")})
         if not (args.force or s["telegram_enabled"] == "1"):
             print("Telegram bildirimi kapalı.")
-        elif not (s["telegram_token"] and s["telegram_chat_id"]):
-            print("Telegram bot anahtarı veya Chat ID eksik.")
+        elif not s["telegram_token"]:
+            print("Telegram bot anahtarı eksik.")
         else:
-            text = daily_summary(conn)
-            if text is None:
-                print("Bildirilecek ödeme yok.")
-            else:
-                ok, err = send_message(s["telegram_token"], s["telegram_chat_id"], text)
-                print("Gönderildi." if ok else f"Hata: {err}")
-                if not ok:
-                    conn.close()
-                    sys.exit(1)
+            with app.app_context():
+                sent, err = telegram.send_daily(get_db())
+            print(f"{sent} sohbete gönderildi." if sent or not err else "Bildirilecek bir şey yok.")
+            if err:
+                print(f"Hata: {err}")
+                conn.close()
+                sys.exit(1)
     elif args.cmd == "gcal-sync":
         try:
             summary = gcal.sync(conn)
@@ -108,6 +114,13 @@ def main():
             conn.close()
             sys.exit(f"Hata: {e}")
         print(summary or "Google Takvim bağlı değil.")
+    elif args.cmd == "ics-sync":
+        with app.app_context():
+            try:
+                print(ics.sync_import(get_db()) or "İçe aktarılacak takvim adresi yok.")
+            except ics.IcsError as e:
+                conn.close()
+                sys.exit(f"Hata: {e}")
     conn.close()
 
 

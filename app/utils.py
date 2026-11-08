@@ -1,3 +1,4 @@
+import math
 import re
 from datetime import date, datetime
 
@@ -46,9 +47,10 @@ def parse_money(text, default=0.0):
     elif s.count(".") > 1 or re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
         s = s.replace(".", "")
     try:
-        return round(float(s), 2)
+        v = float(s)
     except ValueError:
         return default
+    return round(v, 2) if math.isfinite(v) else default  # "nan" / "inf" tutar olamaz
 
 
 def parse_hours(text, default=0.0):
@@ -60,7 +62,7 @@ def parse_hours(text, default=0.0):
         v = round(float(s), 2)
     except ValueError:
         return default
-    return v if v >= 0 else default
+    return v if math.isfinite(v) and v >= 0 else default
 
 
 def qty(value):

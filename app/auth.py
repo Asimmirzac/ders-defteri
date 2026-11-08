@@ -1,32 +1,44 @@
-import time
-from collections import defaultdict, deque
+import re
+from datetime import datetime, timedelta
 
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .audit import log
 from .db import get_db
 
 bp = Blueprint("auth", __name__)
 
-PUBLIC_ENDPOINTS = {"auth.login", "static", "public.robots", "public.manifest", "public.service_worker"}
+# ics.feed: gizli anahtarlı takvim aboneliği (girişsiz; bilinçli istisna, bkz. app/ics.py)
+PUBLIC_ENDPOINTS = {"auth.login", "static", "public.robots", "public.manifest", "public.service_worker", "ics.feed"}
 
-# Basit kaba kuvvet koruması: 15 dakikada 8 hatalı deneme
-_failures = defaultdict(deque)
-MAX_FAILURES = 8
-WINDOW_SECONDS = 15 * 60
+# Kaba kuvvet koruması (15 dakikalık pencere). Hatalı denemeler işlem geçmişinden sayılır; böylece sunucu yeniden
+# başlasa da sıfırlanmaz ve başka bir hesapla (ör. veli) başarılı giriş sayacı temizlemez.
+WINDOW_MINUTES = 15
+MAX_PER_IP = 10          # aynı IP'den, hangi kullanıcı adı olursa olsun
+MAX_PER_USER_IP = 6      # aynı IP'den aynı kullanıcı adına
+MAX_PER_USER = 30        # aynı kullanıcı adına tüm IP'lerden (IP değiştirerek deneme)
+FAIL_ACTION = "Hatalı giriş denemesi"
+# Kullanıcı yokken de aynı sürede yanıt verilsin (kullanıcı adı zamanlamayla tahmin edilemesin)
+_DUMMY_HASH = generate_password_hash("yok-boyle-bir-kullanici")
+_NEXT_RE = re.compile(r"/(?![/\\])[A-Za-z0-9/_\-.~%?=&+]*")
 
 
 def _client_ip():
     return request.headers.get("CF-Connecting-IP") or request.remote_addr or "?"
 
 
-def _is_locked(ip):
-    q = _failures[ip]
-    now = time.time()
-    while q and now - q[0] > WINDOW_SECONDS:
-        q.popleft()
-    return len(q) >= MAX_FAILURES
+def _fail_detail(username):
+    return f"kullanıcı adı: {username.lower()[:40]}"
+
+
+def _is_locked(db, ip, username):
+    since = (datetime.now() - timedelta(minutes=WINDOW_MINUTES)).strftime("%Y-%m-%d %H:%M:%S")
+    base = "SELECT COUNT(*) FROM audit_log WHERE action = ? AND created_at >= ?"
+    count = lambda extra, *args: db.execute(base + extra, (FAIL_ACTION, since, *args)).fetchone()[0]  # noqa: E731
+    return (count(" AND ip = ?", ip) >= MAX_PER_IP
+            or count(" AND ip = ? AND detail = ?", ip, _fail_detail(username)) >= MAX_PER_USER_IP
+            or count(" AND detail = ?", _fail_detail(username)) >= MAX_PER_USER)
 
 
 @bp.before_app_request
@@ -34,11 +46,14 @@ def load_user():
     g.user = None
     uid = session.get("user_id")
     if uid:
-        g.user = get_db().execute(
-            "SELECT id, username, full_name FROM users WHERE id = ?", (uid,)
+        row = get_db().execute(
+            "SELECT id, username, full_name, session_ver FROM users WHERE id = ?", (uid,)
         ).fetchone()
-        if g.user is None:
+        # Şifre değişince / "tüm cihazlardan çık" denince session_ver artar; eski oturumlar geçersiz olur
+        if row is None or row["session_ver"] != session.get("sv", 0):
             session.clear()
+        else:
+            g.user = row
     # Portal sayfaları kendi girişini yapar (portal.py)
     if g.user is None and request.endpoint not in PUBLIC_ENDPOINTS and not (request.endpoint or "").startswith("portal."):
         if request.path.startswith("/api/"):
@@ -46,18 +61,28 @@ def load_user():
         return redirect(url_for("auth.login", next=(request.full_path.rstrip("?") if request.method == "GET" and request.path != "/" else None)))
 
 
-def _start_session(key, uid, remember):
+def _start_session(key, uid, remember, version=0):
     csrf = session.get("_csrf")
     session.clear()
     if csrf:
         session["_csrf"] = csrf
     session[key] = uid
+    session["sv"] = version
     session.permanent = remember
 
 
+def bump_sessions(db, table, uid, keep_current=False):
+    """Hesabın tüm oturumlarını geçersiz kılar (şifre değişimi, sıfırlama, kapatma). İsterseniz bu oturum açık kalır."""
+    assert table in ("users", "portal_users")
+    db.execute(f"UPDATE {table} SET session_ver = session_ver + 1 WHERE id = ?", (uid,))
+    if keep_current:
+        session["sv"] = db.execute(f"SELECT session_ver FROM {table} WHERE id = ?", (uid,)).fetchone()[0]
+
+
 def _safe_next(default):
+    """Sadece bu sitedeki bir yola dön (//, ters bölü, sekme vb. ile başka siteye yönlendirme olmasın)."""
     nxt = request.args.get("next") or ""
-    return nxt if nxt.startswith("/") and not nxt.startswith("//") else default
+    return nxt if _NEXT_RE.fullmatch(nxt) else default
 
 
 @bp.route("/giris", methods=["GET", "POST"])
@@ -69,35 +94,31 @@ def login():
         return redirect(url_for("portal.home"))
     if request.method == "POST":
         ip = _client_ip()
-        if _is_locked(ip):
-            flash("Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.", "error")
-            return render_template("login.html"), 429
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         remember = bool(request.form.get("remember"))
         db = get_db()
+        if _is_locked(db, ip, username):
+            flash("Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.", "error")
+            return render_template("login.html"), 429
         user = db.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
-        if user and check_password_hash(user["password_hash"], password):
-            _failures.pop(ip, None)
-            _start_session("user_id", user["id"], remember)
+        if check_password_hash(user["password_hash"] if user else _DUMMY_HASH, password) and user:
+            _start_session("user_id", user["id"], remember, user["session_ver"])
             log("Giriş yapıldı", "", "auth", user=user)
             db.commit()
             nxt = _safe_next(url_for("main.dashboard"))
             return redirect(url_for("main.dashboard") if nxt.startswith("/portal") else nxt)
         puser = db.execute("SELECT * FROM portal_users WHERE username = ?", (username,)).fetchone()
-        if puser and puser["active"] and check_password_hash(puser["password_hash"], password):
-            _failures.pop(ip, None)
-            _start_session("portal_uid", puser["id"], remember)
+        if check_password_hash(puser["password_hash"] if puser else _DUMMY_HASH, password) and puser and puser["active"]:
+            _start_session("portal_uid", puser["id"], remember, puser["session_ver"])
             db.execute("UPDATE portal_users SET last_login = datetime('now', 'localtime') WHERE id = ?", (puser["id"],))
             log("Portala giriş yapıldı", f"{username} ({'veli' if puser['role'] == 'parent' else 'öğrenci'})",
                 "portal", puser["id"], user={"id": None, "username": username, "full_name": f"Portal: {username}"})
             db.commit()
             nxt = _safe_next(url_for("portal.home"))
             return redirect(nxt if nxt.startswith("/portal/") else url_for("portal.home"))
-        _failures[ip].append(time.time())
-        log("Hatalı giriş denemesi", f"kullanıcı adı: {username[:40]}", "auth", user=None)
+        log(FAIL_ACTION, _fail_detail(username), "auth", user=None)
         db.commit()
-        time.sleep(0.5)
         flash("Kullanıcı adı veya şifre hatalı.", "error")
     return render_template("login.html")
 
