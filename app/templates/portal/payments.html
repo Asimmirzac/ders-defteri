@@ -4,33 +4,41 @@
 {% block content %}
 <h1>Ödemeler</h1>
 <div class="stats" style="margin-top:12px">
-  <div class="stat"><div class="label">Bekleyen</div><div class="value" style="color:var(--warning)">{{ pending | money }}</div></div>
-  <div class="stat"><div class="label">Toplam ödenen</div><div class="value" style="color:var(--success)">{{ paid | money }}</div></div>
+  <div class="stat"><div class="label">Bekleyen</div>
+    <div class="value{{ ' zero' if not pending }}"{% if pending %} style="color:var(--warning)"{% endif %}>{{ pending | money }}</div>
+    {% if not pending %}<div class="sub">Bekleyen ödemeniz yok</div>{% endif %}</div>
+  <div class="stat"><div class="label">Toplam ödenen</div><div class="value{{ ' zero' if not paid }}"{% if paid %} style="color:var(--success)"{% endif %}>{{ paid | money }}</div></div>
   <div class="stat"><div class="label">Bakiye</div>
-    {% if balance > 0 %}<div class="value" style="color:var(--danger)">{{ balance | money }}</div><div class="sub">Önceki ödemelerden kalan borç</div>
+    {% if balance > 0 %}<div class="value" style="color:var(--danger)">{{ balance | money }}</div><div class="sub">Önceki ödemelerden kalan borç; sonraki ödemeye eklenir</div>
     {% elif balance < 0 %}<div class="value" style="color:var(--success)">{{ (-balance) | money }}</div><div class="sub">Fazla ödemeniz; sonraki ödemeden düşülür</div>
-    {% else %}<div class="value">0 ₺</div><div class="sub">Açık bakiye yok</div>{% endif %}</div>
+    {% else %}<div class="value zero">0 ₺</div><div class="sub">Açık bakiye yok</div>{% endif %}</div>
 </div>
 <div class="card">
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Öğrenci</th><th>Ders saati</th><th>Son ödeme / Ödendi</th><th>Durum</th><th class="right">Tutar</th></tr></thead>
-    <tbody>
-    {% for p in rows %}
-      <tr>
-        <td class="nowrap"><span class="dot" style="background:{{ p.color }}"></span>{{ p.student_name }}
-          {% if p.description %}<div class="small muted">{{ p.description }}</div>{% endif %}</td>
-        <td class="small">{{ lessons_text(p) }}</td>
-        <td class="small nowrap">{{ (p.paid_at if p.status == 'paid' else p.due_date) | tarih }}</td>
-        <td>{{ status_badge(p, today) }}</td>
-        <td class="right nowrap"><strong>{{ (p.paid_amount if p.status == 'paid' else p.amount) | money }}</strong>
-          {% if p.status == 'paid' and p.paid_amount is not none and p.paid_amount < p.amount - 0.005 %}<div class="small muted">/ {{ p.amount | money }}</div>{% endif %}</td>
-      </tr>
-    {% else %}
-      <tr><td colspan="5" class="empty">Ödeme kaydı yok.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
+  {% for p in rows %}
+    {% set paid_row = p.status == 'paid' %}
+    {% set got = p.paid_amount if p.paid_amount is not none else 0 %}
+    <div class="pay-item">
+      <div class="pay-main">
+        <div><span class="dot" style="background:{{ p.color }}"></span><strong>{{ p.student_name }}</strong>{% if p.description %} · {{ p.description }}{% endif %}</div>
+        <div class="small muted">{{ lessons_text(p) }}</div>
+        <div class="small muted">
+          {%- if paid_row %}Ödeme tarihi: {{ p.paid_at | tarih }}{% if p.method %} · {{ p.method }}{% endif %}
+          {%- elif p.due_date %}Son ödeme günü: {{ p.due_date | tarih }}
+          {%- else %}Son ödeme günü belirtilmedi{% endif -%}
+        </div>
+        {% if p.carry_in and p.carry_in > 0.005 %}<div class="small muted">Önceki bakiyeden kalan {{ p.carry_in | money }} bu tutara eklendi.</div>
+        {% elif p.carry_in and p.carry_in < -0.005 %}<div class="small muted">Önceki fazla ödemeniz ({{ (-p.carry_in) | money }}) bu tutardan düşüldü.</div>{% endif %}
+        {% if paid_row and got < p.amount - 0.005 %}<div class="small muted">Kalan {{ (p.amount - got) | money }} sonraki ödemeye aktarıldı.</div>
+        {% elif paid_row and got > p.amount + 0.005 %}<div class="small muted">Fazla ödenen {{ (got - p.amount) | money }} sonraki ödemeden düşülür.</div>{% endif %}
+      </div>
+      <div class="pay-side">
+        <span class="pay-amount">{{ (got if paid_row else p.amount) | money }}</span>
+        {% if paid_row and got < p.amount - 0.005 %}<span class="small muted">/ {{ p.amount | money }}</span>{% endif %}
+        {{ status_badge(p, today) }}
+      </div>
+    </div>
+  {% else %}
+    <p class="empty">Henüz ödeme kaydı yok.</p>
+  {% endfor %}
 </div>
 {% endblock %}

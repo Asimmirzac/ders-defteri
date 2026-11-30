@@ -1,0 +1,96 @@
+{% from "_brochure.html" import blocks %}
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
+  <title>{{ c.title }}{% if kime == 'veli' %} · Veli{% elif kime == 'ogrenci' %} · Öğrenci{% endif %}</title>
+  <style>
+    /* Yazdırılabilir A4 broşür: her bölüm ayrı sayfa; ekranda kâğıt önizlemesi, baskıda menüsüz temiz çıktı. */
+    :root { color-scheme: light; --text: #18181b; --muted: #5f5f68; --line: #d4d4d8; --soft: #f4f4f5; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { background: #e9e9ec; color: var(--text); font: 10.5pt/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .toolbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+               padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .toolbar a, .toolbar button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+               color: var(--text); text-decoration: none; font: inherit; font-weight: 600; cursor: pointer; }
+    .toolbar a.on { background: var(--soft); border-color: var(--text); }
+    .toolbar .print { background: #18181b; border-color: #18181b; color: #fff; }
+    .toolbar .sp { flex: 1; }
+    .toolbar .note { color: var(--muted); font-size: 12px; width: 100%; }
+    .sheet { width: 210mm; min-height: 297mm; margin: 18px auto; padding: 14mm 16mm 12mm; background: #fff;
+             box-shadow: 0 1px 4px rgba(0,0,0,.12); display: flex; flex-direction: column; }
+    .head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 2px solid var(--text); margin-bottom: 12px; }
+    .logo { width: 40px; height: 40px; border-radius: 9px; border: 2px solid var(--text); display: grid; place-items: center;
+            font-weight: 800; font-size: 15pt; flex-shrink: 0; }
+    .kicker { text-transform: uppercase; letter-spacing: .08em; font-size: 8.5pt; color: var(--muted); font-weight: 700; }
+    h1 { font-size: 18pt; margin: 0; letter-spacing: -.01em; line-height: 1.2; }
+    h2 { font-size: 13pt; margin: 14px 0 6px; }
+    .br-h { font-size: 11pt; margin: 12px 0 4px; break-after: avoid; page-break-after: avoid; }
+    .br-p { margin: 0 0 6px; }
+    .br-list { margin: 0 0 6px; padding-left: 20px; }
+    .br-list li { margin-bottom: 3px; break-inside: avoid; page-break-inside: avoid; }
+    .intro .br-p { color: #3a3a40; }
+    .fill { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: end; border: 1px solid var(--line);
+            border-radius: 8px; padding: 10px 12px; margin: 10px 0 4px; break-inside: avoid; }
+    .fill .k { color: var(--muted); font-size: 9.5pt; white-space: nowrap; }
+    .fill .v { border-bottom: 1px dotted #8a8a92; min-height: 20px; font-weight: 700; }
+    .fill .v.addr { border-bottom: none; }
+    .common { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+    .foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9pt; }
+    .foot .br-p { margin: 0; }
+    @media (max-width: 230mm) {
+      .sheet { width: auto; min-height: 0; margin: 12px; padding: 20px 16px; }
+    }
+    @page { size: A4; margin: 0; }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      /* Metin uzunsa kesilmez, sonraki sayfaya taşar (kenar boşluğu her sayfada tekrarlanır) */
+      .sheet { width: 210mm; min-height: 296mm; margin: 0; box-shadow: none;
+               -webkit-box-decoration-break: clone; box-decoration-break: clone;
+               break-after: page; page-break-after: always; }
+      .sheet:last-of-type { break-after: auto; page-break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+<div class="toolbar">
+  <a href="{{ url_for('brochure.edit') }}">← Düzenle</a>
+  <a href="{{ url_for('brochure.printable', bosluk=None if blank else '0') }}" class="{{ 'on' if not kime }}">Veli + öğrenci</a>
+  <a href="{{ url_for('brochure.printable', kime='veli', bosluk=None if blank else '0') }}" class="{{ 'on' if kime == 'veli' }}">Sadece veli</a>
+  <a href="{{ url_for('brochure.printable', kime='ogrenci', bosluk=None if blank else '0') }}" class="{{ 'on' if kime == 'ogrenci' }}">Sadece öğrenci</a>
+  <a href="{{ url_for('brochure.printable', kime=kime or None, bosluk='0' if blank else None) }}">{{ 'Giriş bilgisi boşluğunu kaldır' if blank else 'Giriş bilgisi boşluğunu ekle' }}</a>
+  <span class="sp"></span>
+  <button type="button" class="print" onclick="window.print()">Yazdır / PDF olarak kaydet</button>
+  <div class="note">Yazdır penceresinde hedef olarak “PDF olarak kaydet”i seçin; kâğıt boyutu A4, kenar boşluğu “Yok/Varsayılan”. Her bölüm ayrı bir A4 sayfadır.</div>
+</div>
+
+{% for sec in sections %}
+<section class="sheet" id="{{ sec.kind }}">
+  <div class="head">
+    <div class="logo">EK</div>
+    <div>
+      <div class="kicker">{{ sec.kicker }}</div>
+      <h1>{{ c.title }}</h1>
+    </div>
+  </div>
+  <div class="intro">{{ blocks(c.intro) }}</div>
+  <div class="fill">
+    <span class="k">Portal adresi</span><span class="v addr">{{ c.portal_url }}</span>
+    {% if blank %}
+    <span class="k">Kullanıcı adı</span><span class="v"></span>
+    <span class="k">Şifre</span><span class="v"></span>
+    {% endif %}
+  </div>
+  <h2>{{ sec.heading }}</h2>
+  {{ blocks(sec.blocks) }}
+  {% if c.common %}<div class="common">{{ blocks(c.common) }}</div>{% endif %}
+  {% if c.footer %}<div class="foot">{{ blocks(c.footer) }}</div>{% endif %}
+</section>
+{% endfor %}
+</body>
+</html>

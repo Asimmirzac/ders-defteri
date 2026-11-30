@@ -1,0 +1,10 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ 'Sayfa bulunamadı' if code == 404 else 'Hata' }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px;margin:8vh auto 0">
+  <h1>{{ 'Sayfa bulunamadı' if code == 404 else 'Bir sorun oluştu' }}</h1>
+  <p>{{ message }}</p>
+  {% if code == 404 %}<p class="small muted">Bağlantı eski olabilir ya da bu içerik artık paylaşılmıyor olabilir.</p>{% endif %}
+  <a class="btn primary" href="{{ url_for('portal.home') if g.get('portal') else url_for('auth.login') }}">{{ 'Ana sayfaya dön' if g.get('portal') else 'Giriş sayfasına dön' }}</a>
+</div>
+{% endblock %}

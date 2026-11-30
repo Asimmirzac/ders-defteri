@@ -3,10 +3,13 @@
 {% block content %}
 <h1>Ders programı</h1>
 <div class="week-bar" style="margin:12px 0">
-  <a class="btn sm" href="?hafta={{ prev }}" title="Önceki hafta">←</a>
+  <a class="btn" href="?hafta={{ prev }}" title="Önceki hafta" aria-label="Önceki hafta">←</a>
   <div class="week-title"><strong>{{ label }}</strong> {% if is_this_week %}<span class="badge info">Bu hafta</span>{% endif %}</div>
-  <a class="btn sm" href="?hafta={{ next }}" title="Sonraki hafta">→</a>
+  <a class="btn" href="?hafta={{ next }}" title="Sonraki hafta" aria-label="Sonraki hafta">→</a>
   {% if not is_this_week %}<a class="btn sm" href="?hafta={{ this_week }}">Bu haftaya dön</a>{% endif %}
 </div>
-<div class="card">{% include "portal/_week.html" %}</div>
+<div class="card">
+  {% if not days | selectattr('slots') | list %}<p class="muted small" style="margin-top:0">Bu hafta için planlanmış ders yok.</p>{% endif %}
+  {% include "portal/_week.html" %}
+</div>
 {% endblock %}

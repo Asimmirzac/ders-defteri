@@ -4,7 +4,7 @@ import secrets
 from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask, abort, g, request, session
+from flask import Flask, abort, flash, g, request, session
 from markupsafe import escape
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -66,6 +66,12 @@ def create_app():
             token = request.form.get("_csrf") or request.headers.get("X-CSRF-Token") or ""
             expected = session.get("_csrf") or ""
             if not token or not expected or not hmac.compare_digest(token.encode(), expected.encode()):
+                if request.endpoint == "auth.login":
+                    # Giriş sayfası uzun süre açık kaldı (telefonda sık olur): çıplak hata yerine giriş formu
+                    # yeni güvenlik anahtarıyla yeniden gösterilir (istek yine reddedilir: 400)
+                    from flask import render_template
+                    flash("Sayfanın süresi doldu. Lütfen tekrar giriş yapın.", "error")
+                    return render_template("login.html"), 400
                 abort(400, "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin.")
 
     @app.after_request
@@ -113,9 +119,10 @@ def create_app():
     from .gcal import bp as gcal_bp
     from .telegram import bp as telegram_bp
     from .ics import bp as ics_bp
+    from .brochure import bp as brochure_bp
 
     for bp in (auth_bp, main_bp, payments_bp, commission_bp, schedule_bp, notes_bp, reports_bp, settings_bp,
-               public_bp, lessons_bp, portal_bp, access_bp, gcal_bp, telegram_bp, ics_bp):
+               public_bp, lessons_bp, portal_bp, access_bp, gcal_bp, telegram_bp, ics_bp, brochure_bp):
         app.register_blueprint(bp)
 
     from flask import render_template
@@ -129,7 +136,11 @@ def create_app():
             return {"error": e.description}, e.code
         msg = messages.get(e.code) if e.code in (404, 413) else e.description
         if g.get("user") is None:
-            return f"<h1>{e.code}</h1><p>{escape(msg)}</p><a href='/'>Ana sayfa</a>", e.code
+            # Veli/öğrenci (ya da giriş yapmamış biri): yönetim menüsü olmadan, portal görünümünde
+            try:
+                return render_template("portal/error.html", code=e.code, message=msg), e.code
+            except Exception:  # şablon hatası olsa bile hata sayfası çalışsın
+                return f"<h1>{e.code}</h1><p>{escape(msg)}</p><a href='/'>Ana sayfa</a>", e.code
         return render_template("error.html", code=e.code, message=msg), e.code
 
     return app

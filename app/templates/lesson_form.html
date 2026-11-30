@@ -73,17 +73,36 @@
 <div>
   <div class="card">
     <h2>Dosyalar</h2>
+    {% if files|length > 1 %}<p class="small muted" style="margin-top:0">Veli ve öğrenci dosyaları bu sırayla görür; ↑ ↓ ile sırayı değiştirin.</p>{% endif %}
+    <div data-file-list data-order-url="{{ url_for('lessons.reorder_files', lid=lesson.id) }}">
     {% for f in files %}
-      <div class="portal-row">
-        <a href="{{ url_for('lessons.file', fid=f.id) }}" target="_blank" rel="noopener">{{ icon('note') }} {{ f.name }}</a>
-        <span class="small muted">{{ (f.size / 1024) | round | int }} KB</span>
-        <form method="post" action="{{ url_for('lessons.delete_file', fid=f.id) }}" class="inline" data-confirm="{{ f.name }} silinsin mi?">
-          {{ csrf() }}<button class="link-btn danger small">Sil</button>
-        </form>
+      <div class="portal-row" data-file-id="{{ f.id }}" style="flex-wrap:nowrap">
+        <a href="{{ url_for('lessons.file', fid=f.id) }}" target="_blank" rel="noopener" title="Tarayıcıda aç"
+           style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+          {% if is_image(f) %}
+            <img src="{{ url_for('lessons.file', fid=f.id) }}" alt="" loading="lazy" decoding="async"
+                 style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none">
+          {% else %}
+            <span style="width:44px;height:44px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);flex:none">{{ icon('note') }}</span>
+          {% endif %}
+          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ f.name }}
+            <span class="small muted" style="display:block">{{ (f.size / 1024) | round | int }} KB · Görüntüle</span></span>
+        </a>
+        <span style="display:flex;align-items:center;gap:4px;flex:none">
+          {% if files|length > 1 %}
+          <button type="button" class="btn sm" data-move="-1" aria-label="Yukarı taşı" title="Yukarı taşı">↑</button>
+          <button type="button" class="btn sm" data-move="1" aria-label="Aşağı taşı" title="Aşağı taşı">↓</button>
+          {% endif %}
+          <a class="btn sm" href="{{ url_for('lessons.file', fid=f.id, indir=1) }}" aria-label="İndir" title="İndir">{{ icon('download') }}</a>
+          <form method="post" action="{{ url_for('lessons.delete_file', fid=f.id) }}" class="inline" data-confirm="{{ f.name }} silinsin mi? Bu işlem geri alınamaz.">
+            {{ csrf() }}<button class="btn sm danger" title="Sil">Sil</button>
+          </form>
+        </span>
       </div>
     {% else %}
       <p class="muted small">Dosya yok.</p>
     {% endfor %}
+    </div>
   </div>
   <div class="card">
     <h3>Ders kaydını sil</h3>
@@ -95,4 +114,45 @@
 </div>
 {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if lesson and files|length > 1 %}
+<script>
+// Dosya sırası: ↑ ↓ ile yer değiştir, sunucuya tüm sırayı gönder; hata olursa eski sıraya dön
+(function () {
+  const list = document.querySelector("[data-file-list]");
+  if (!list) return;
+  const rows = () => Array.from(list.querySelectorAll("[data-file-id]"));
+  const refresh = () => rows().forEach((r, i, all) => {
+    r.querySelector('[data-move="-1"]').disabled = i === 0;
+    r.querySelector('[data-move="1"]').disabled = i === all.length - 1;
+  });
+  let busy = false;
+  list.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-move]");
+    if (!btn || busy) return;
+    const row = btn.closest("[data-file-id]");
+    const before = rows();
+    const i = before.indexOf(row), j = i + Number(btn.dataset.move);
+    if (j < 0 || j >= before.length) return;
+    if (j < i) list.insertBefore(row, before[j]); else list.insertBefore(before[j], row);
+    refresh();
+    btn.disabled ? row.querySelector("[data-move]:not(:disabled)")?.focus() : btn.focus();
+    busy = true;
+    try {
+      await App.api(list.dataset.orderUrl, "POST", { ids: rows().map((r) => Number(r.dataset.fileId)) });
+      App.toast("Sıra kaydedildi");
+    } catch (err) {
+      before.forEach((r) => list.appendChild(r));
+      refresh();
+      App.toast(err.message);
+    } finally {
+      busy = false;
+    }
+  });
+  refresh();
+})();
+</script>
+{% endif %}
 {% endblock %}

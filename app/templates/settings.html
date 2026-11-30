@@ -59,7 +59,7 @@
 
 <div class="card" id="ozel-gunler">
   <h2>Tatiller ve özel günler</h2>
-  <p class="small muted">Resmi tatiller (bayramlar dahil) programda otomatik görünür. Yarıyıl tatili, ara tatil, sınav haftası gibi günleri buradan ekleyebilirsiniz.</p>
+  <p class="small muted">Resmi tatiller (bayramlar dahil) programda otomatik görünür. Yarıyıl tatili, ara tatil, sınav haftası gibi günleri buradan ekleyebilirsiniz. Özel günlerin adı veli/öğrenci portalındaki programda da görünür.</p>
   <div class="grid grid-2">
     <div>
       <h3>Özel gün ekle</h3>
@@ -341,6 +341,12 @@ Açtıktan sonra servis kapalıysa “Bağlantıyı kontrol et”e basın.</div>
     </div>
     <button class="btn primary">Kaydet</button>
   </form>
+  <h3 style="margin-top:16px" id="brosur">Tanıtım broşürü</h3>
+  <p class="small muted" style="margin-top:0">Velilere ve öğrencilere portalın nasıl kullanılacağını anlatan kılavuz; portalda “Nasıl kullanılır?” sayfasında da görünür.</p>
+  <div class="form-actions">
+    <a class="btn" href="{{ url_for('brochure.edit') }}">Metinleri düzenle</a>
+    <a class="btn" href="{{ url_for('brochure.printable') }}" target="_blank" rel="noopener">Yazdır / PDF</a>
+  </div>
 </div>
 
 <div class="card" id="google" style="margin:0">

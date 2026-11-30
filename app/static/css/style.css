@@ -421,6 +421,31 @@ input[type=month] { padding: 7px 10px; border: 1px solid var(--line); border-rad
 .week-list .day h3 { margin: 0 0 6px; font-size: .95rem; }
 .week-list .slot { display: flex; gap: 10px; align-items: center; padding: 4px 0; flex-wrap: wrap; }
 .week-list .slot .time { font-weight: 700; min-width: 96px; font-variant-numeric: tabular-nums; }
+.portal-user { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.portal-user .portal-who { margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.portal-user a, .portal-user .link-btn { padding: 6px 8px; border-radius: 8px; font-size: .88rem; }
+.portal-user a.active { background: var(--primary-soft); }
+.portal-main .stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.portal-main .stat .value.zero { color: var(--muted); }
+/* Portal ödemeleri: telefonda da taşmayan liste */
+.pay-item { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pay-item:last-child { border-bottom: none; }
+.pay-item .pay-main { min-width: 0; flex: 1; }
+.pay-item .pay-side { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.pay-item .pay-amount { font-weight: 650; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .portal-top { position: static; padding: 10px 16px 0; gap: 6px 10px; }
+  .portal-top .brand { order: 1; }
+  .portal-user { order: 2; margin-left: auto; }
+  .portal-user .portal-who { max-width: 38vw; }
+  /* Menü gizli kaydırma yerine alt satıra geçer: tüm sayfalar görünür kalsın */
+  .portal-nav { order: 3; width: 100%; margin: 0 -6px; padding: 2px 0 8px; gap: 2px; }
+  .portal-nav a { white-space: nowrap; padding: 8px 10px; }
+  .portal-main { padding: 16px 16px 48px; }
+  .portal-main h1 { font-size: 1.3rem; }
+  /* iPhone, 16px'ten küçük yazılı alana dokununca sayfayı yakınlaştırıyor */
+  .portal-main input[type=text], .portal-main input[type=password] { font-size: 16px; }
+}
 
 /* Raporlar */
 .print-head { margin-bottom: 12px; font-size: 1.05rem; }

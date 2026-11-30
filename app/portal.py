@@ -50,11 +50,21 @@ def load_portal_user():
         ).fetchone()
         if row is None or not row["active"] or not row["owner_active"] or row["session_ver"] != session.get("sv", 0):
             session.pop("portal_uid", None)
+            # Şifre başka cihazda değişti / hesap kapatıldı: giriş sayfasında sebepsiz kalmasın
+            flash("Oturumunuz kapandı. Lütfen yeniden giriş yapın.", "error")
         else:
             g.portal = dict(row)
             g.portal["display_name"] = row["parent_name"] if row["role"] == "parent" else row["student_name"]
     if g.portal is None and request.endpoint not in OPEN_ENDPOINTS:
         return redirect(url_for("auth.login", next=request.path if request.method == "GET" and request.path != "/portal/" else None))
+
+
+@bp.after_request
+def no_store(resp):
+    """Portal sayfaları kişisel veri içerir: ortak kullanılan telefonda çıkıştan sonra "geri" ile görünmesin."""
+    if resp.mimetype == "text/html":
+        resp.headers["Cache-Control"] = "private, no-store"
+    return resp
 
 
 def _students():
@@ -146,6 +156,7 @@ def login():
 @bp.route("/cikis", methods=["POST"])
 def logout():
     session.pop("portal_uid", None)
+    flash("Çıkış yaptınız.", "success")
     return redirect(url_for("auth.login"))
 
 
@@ -161,6 +172,8 @@ def password():
             flash("Yeni şifre en az 8 karakter olmalı.", "error")
         elif new != request.form.get("new2"):
             flash("Yeni şifreler eşleşmiyor.", "error")
+        elif check_password_hash(user["password_hash"], new):
+            flash("Yeni şifre mevcut şifreyle aynı olamaz.", "error")
         else:
             db.execute("UPDATE portal_users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
             bump_sessions(db, "portal_users", user["id"], keep_current=True)
@@ -179,18 +192,22 @@ def home():
     ids = _ids(students)
     monday = monday_of()
     today = date.today()
-    days = [d for d in _week_days(ids, monday) if d["iso"] >= today.isoformat()]
-    next_days = _week_days(ids, monday + timedelta(days=7))
+    # Ana sayfada sadece dersli günler; boş günler "Ders yok" satırlarıyla uzamasın (tatiller Program sayfasında)
+    days = [d for d in _week_days(ids, monday) if d["iso"] >= today.isoformat() and d["slots"]]
+    next_days = [d for d in _week_days(ids, monday + timedelta(days=7)) if d["slots"]]
     lessons, files = _lessons(ids, limit=5)
     pay = None
     if g.portal["role"] == "parent":
         db = get_db()
         pending = db.execute(
-            f"""SELECT COUNT(*) c, COALESCE(SUM(amount), 0) s FROM payments
-                WHERE status = 'pending' AND student_id IN ({_marks(ids)})""", ids).fetchone()
+            f"""SELECT COUNT(*) c, COALESCE(SUM(amount), 0) s,
+                       COALESCE(SUM(CASE WHEN due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END), 0) late
+                FROM payments WHERE status = 'pending' AND student_id IN ({_marks(ids)})""",
+            (today.isoformat(), *ids)).fetchone()
         pay = dict(pending=pending, balance=parent_balance(db, g.portal["parent_id"]))
     return render_template("portal/home.html", students=students, days=days, next_days=next_days,
-                           rows=lessons, files=files, pay=pay, label=lesson_label)
+                           rows=lessons, files=files, pay=pay, label=lesson_label,
+                           today=today.isoformat(), multi=len(students) > 1)
 
 
 @bp.route("/program")
@@ -198,6 +215,8 @@ def program():
     students = _students()
     monday = monday_of(request.args.get("hafta"))
     this_monday = monday_of()
+    if not 2000 <= monday.year <= 2100:  # ?hafta=0001-01-01 gibi uç tarihler ±7 günde taşmasın (500 hatası)
+        monday = this_monday
     return render_template(
         "portal/program.html", days=_week_days(_ids(students), monday), label=week_label(monday),
         prev=(monday - timedelta(days=7)).isoformat(), next=(monday + timedelta(days=7)).isoformat(),
@@ -210,6 +229,8 @@ def program():
 def lessons():
     students = _students()
     sid = parse_int(request.args.get("ogrenci"), 0)
+    if sid not in _ids(students):  # başka ailenin / geçersiz öğrenci: kendi öğrencilerinin hepsi gösterilir
+        sid = 0
     rows, files = _lessons(_ids(students), limit=300, student=sid or None)
     return render_template("portal/lessons.html", rows=rows, files=files, students=students, sid=sid,
                            label=lesson_label)
@@ -236,7 +257,7 @@ def payments():
     db = get_db()
     rows = db.execute(
         f"""SELECT p.id, p.description, p.online_count, p.inperson_count, p.amount, p.due_date, p.status,
-                   p.paid_at, p.paid_amount, p.method, s.name student_name, s.color
+                   p.paid_at, p.paid_amount, p.method, p.carry_in, s.name student_name, s.color
             FROM payments p JOIN students s ON s.id = p.student_id
             WHERE p.student_id IN ({_marks(ids)}) AND p.status != 'cancelled'
             ORDER BY CASE p.status WHEN 'pending' THEN 0 ELSE 1 END,
@@ -247,3 +268,10 @@ def payments():
     paid = sum(r["paid_amount"] or 0 for r in rows if r["status"] == "paid")
     return render_template("portal/payments.html", rows=rows, pending=pending, paid=paid,
                            balance=parent_balance(db, g.portal["parent_id"]), today=today_iso())
+
+
+@bp.route("/nasil-kullanilir")
+def guide():
+    """Tanıtım broşürü (Ayarlar → Tanıtım broşürü); giriş yapan kişinin (veli/öğrenci) bölümü öne çıkar."""
+    from .brochure import content
+    return render_template("portal/guide.html", c=content())

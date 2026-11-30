@@ -109,7 +109,12 @@ def login():
             nxt = _safe_next(url_for("main.dashboard"))
             return redirect(url_for("main.dashboard") if nxt.startswith("/portal") else nxt)
         puser = db.execute("SELECT * FROM portal_users WHERE username = ?", (username,)).fetchone()
-        if check_password_hash(puser["password_hash"] if puser else _DUMMY_HASH, password) and puser and puser["active"]:
+        pw_ok = check_password_hash(puser["password_hash"] if puser else _DUMMY_HASH, password) and puser
+        if pw_ok and not (puser["active"] and _portal_owner_active(db, puser)):
+            # Şifre doğru ama hesap (ya da veli/öğrenci kaydı) kapalı: sessizce giriş sayfasına dönmesin
+            flash("Hesabınız şu anda kapalı. Lütfen Enes Hoca ile iletişime geçin.", "error")
+            return render_template("login.html"), 403
+        if pw_ok:
             _start_session("portal_uid", puser["id"], remember, puser["session_ver"])
             db.execute("UPDATE portal_users SET last_login = datetime('now', 'localtime') WHERE id = ?", (puser["id"],))
             log("Portala giriş yapıldı", f"{username} ({'veli' if puser['role'] == 'parent' else 'öğrenci'})",
@@ -121,6 +126,15 @@ def login():
         db.commit()
         flash("Kullanıcı adı veya şifre hatalı.", "error")
     return render_template("login.html")
+
+
+def _portal_owner_active(db, puser):
+    """Portal hesabının sahibi (veli ya da öğrenci kaydı) aktif mi? Pasifse portal oturumu hemen düşer."""
+    if puser["role"] == "parent":
+        row = db.execute("SELECT active FROM parents WHERE id = ?", (puser["parent_id"],)).fetchone()
+    else:
+        row = db.execute("SELECT active FROM students WHERE id = ?", (puser["student_id"],)).fetchone()
+    return bool(row and row["active"])
 
 
 def username_taken(db, username):

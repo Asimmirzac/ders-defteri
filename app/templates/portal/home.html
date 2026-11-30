@@ -2,11 +2,21 @@
 {% block title %}Ana sayfa{% endblock %}
 {% block content %}
 <h1>Merhaba {{ g.portal.display_name }}</h1>
-<p class="muted" style="margin-top:0">{% if g.portal.role == 'parent' %}{{ students | map(attribute='name') | join(', ') }} için ders programı, işlenen konular ve ödemeler.{% else %}Ders programın ve derslerde işlenen konular.{% endif %}</p>
+<p class="muted" style="margin-top:0">
+  {%- if not students %}Henüz size bağlı bir öğrenci kaydı yok. Kayıt eklenince ders programı ve işlenen konular burada görünecek.
+  {%- elif g.portal.role == 'parent' %}{{ students | map(attribute='name') | join(', ') }} için ders programı, işlenen konular ve ödemeler.
+  {%- else %}Ders programın ve derslerde işlenen konular.{% endif -%}
+</p>
 
 {% if pay %}
 <div class="stats">
-  <div class="stat"><div class="label">Bekleyen ödeme</div><div class="value" style="color:var(--warning)">{{ pay.pending.s | money }}</div><div class="sub">{{ pay.pending.c }} kayıt</div></div>
+  <div class="stat"><div class="label">Bekleyen ödeme</div>
+    {% if pay.pending.c %}
+      <div class="value" style="color:var(--warning)">{{ pay.pending.s | money }}</div>
+      <div class="sub">{{ pay.pending.c }} ödeme{% if pay.pending.late %} · {{ pay.pending.late }} tanesinin son günü geçti{% endif %} · <a href="{{ url_for('portal.payments') }}">Ayrıntılar</a></div>
+    {% else %}
+      <div class="value zero">0 ₺</div><div class="sub">Bekleyen ödemeniz yok · <a href="{{ url_for('portal.payments') }}">Geçmiş ödemeler</a></div>
+    {% endif %}</div>
   {% if pay.balance %}
   <div class="stat"><div class="label">{{ 'Önceki borç' if pay.balance > 0 else 'Alacağınız' }}</div>
     <div class="value" style="color:var({{ '--danger' if pay.balance > 0 else '--success' }})">{{ (pay.balance if pay.balance > 0 else -pay.balance) | money }}</div>
@@ -18,11 +28,10 @@
 <div class="grid grid-2">
   <div class="card" style="margin:0">
     <div class="card-head"><h2>Bu hafta</h2><a class="small" href="{{ url_for('portal.program') }}">Tüm program →</a></div>
-    {% include "portal/_week.html" %}
-    {% if not days %}<p class="muted small">Bu haftanın kalan günü yok.</p>{% endif %}
+    {% if days %}{% include "portal/_week.html" %}{% else %}<p class="muted small">Bu hafta kalan ders yok.</p>{% endif %}
     <h3 style="margin-top:14px">Gelecek hafta</h3>
-    {% with days = next_days | selectattr('slots') | list %}
-      {% if days %}{% include "portal/_week.html" %}{% else %}<p class="muted small">Henüz ders planlanmadı.</p>{% endif %}
+    {% with days = next_days %}
+      {% if days %}{% include "portal/_week.html" %}{% else %}<p class="muted small">Gelecek hafta için henüz ders planlanmadı.</p>{% endif %}
     {% endwith %}
   </div>
   <div class="card" style="margin:0">

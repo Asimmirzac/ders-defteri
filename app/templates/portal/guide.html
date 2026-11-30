@@ -1,0 +1,32 @@
+{% extends "portal/base.html" %}
+{% from "_brochure.html" import blocks %}
+{% block title %}Nasıl kullanılır?{% endblock %}
+{% block content %}
+{% set is_parent = g.portal.role == 'parent' %}
+<style>
+  .guide .br-h { margin: 16px 0 6px; }
+  .guide .br-h:first-child { margin-top: 0; }
+  .guide .br-p { margin: 0 0 8px; }
+  .guide .br-list { margin: 0 0 8px; padding-left: 22px; }
+  .guide .br-list li { margin-bottom: 4px; }
+  .guide details summary { cursor: pointer; font-weight: 600; }
+</style>
+<div class="guide">
+  <h1>{{ c.title }}</h1>
+  <div class="muted" style="margin:4px 0 14px">{{ blocks(c.intro) }}</div>
+
+  <div class="card">
+    <h2>{{ 'Veli hesabı nasıl kullanılır?' if is_parent else 'Öğrenci hesabı nasıl kullanılır?' }}</h2>
+    {{ blocks(c.parent if is_parent else c.student) }}
+  </div>
+
+  {% if c.common %}<div class="card">{{ blocks(c.common) }}</div>{% endif %}
+
+  <details class="card" id="diger-hesap">
+    <summary>{{ 'Öğrenci hesabı nasıl kullanılır?' if is_parent else 'Veli hesabı nasıl kullanılır?' }}</summary>
+    <div style="margin-top:12px">{{ blocks(c.student if is_parent else c.parent) }}</div>
+  </details>
+
+  {% if c.footer %}<div class="small muted" style="margin-top:4px">{{ blocks(c.footer) }}</div>{% endif %}
+</div>
+{% endblock %}

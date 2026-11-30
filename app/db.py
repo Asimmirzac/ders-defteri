@@ -20,6 +20,13 @@ DEFAULT_SETTINGS = {
     "telegram_offset": "0",
     "telegram_last_poll": "",
     "portal_url": "https://portal.eneskayar.com",
+    # Tanıtım broşürü metinleri (app/brochure.py). Boş = brochure.DEFAULTS'taki varsayılan metin.
+    "brochure_title": "",
+    "brochure_intro": "",
+    "brochure_parent": "",
+    "brochure_student": "",
+    "brochure_common": "",
+    "brochure_footer": "",
     # Takvim aboneliği (ICS): dışa aktarma linki anahtarı (boş = kapalı) ve içe aktarılan dış takvim adresi
     "ics_token": "",
     "ics_import_url": "",
@@ -40,6 +47,7 @@ PORTAL_TEMPLATE = (
     "{portal_adresi}\n"
     "Kullanıcı adı: {kullanici_adi}\n"
     "Şifre: {sifre}\n"
+    "Giriş yaptıktan sonra isterseniz \"Şifre\" bölümünden şifrenizi değiştirebilirsiniz.\n"
     "\n"
     "Teşekkür ederim🙏"
 )
@@ -141,6 +149,10 @@ def _migrate(conn):
                 "assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL", "due_date TEXT", "done_at TEXT"):
         if col.split()[0] not in ncols:
             conn.execute(f"ALTER TABLE notes ADD COLUMN {col}")
+    # Ders dosyalarının sırası: mevcut dosyalar yüklenme (id) sırasıyla başlar
+    if "sort_order" not in {r[1] for r in conn.execute("PRAGMA table_info(lesson_files)")}:
+        conn.execute("ALTER TABLE lesson_files ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0")
+        conn.execute("UPDATE lesson_files SET sort_order = id")
     # Telegram: eski tek "Chat ID" ayarı ortak sohbet olarak yeni tabloya taşınır
     old_chat = conn.execute("SELECT value FROM settings WHERE key = 'telegram_chat_id'").fetchone()
     if old_chat and old_chat[0] and not conn.execute("SELECT 1 FROM telegram_chats").fetchone():

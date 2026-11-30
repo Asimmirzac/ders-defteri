@@ -3,10 +3,10 @@
   <div class="day">
     <h3>{{ d.name }} <span class="muted">· {{ d.label }}</span>
       {% for x in d.info %}<span class="badge {{ 'overdue' if x.kind == 'resmi' else 'info' }}">{{ x.name }}{{ ' (yarım gün)' if x.half }}</span>{% endfor %}
-      {% if today is defined and d.iso == today %}<span class="badge paid">Bugün</span>{% endif %}</h3>
+      {% if today is defined and d.iso == today %}<span class="badge info">Bugün</span>{% endif %}</h3>
     {% for s in d.slots %}
       <div class="slot"><span class="time">{{ portal_hhmm(s.start_min) }}–{{ portal_hhmm(s.end_min) }}</span>
-        <span class="dot" style="background:{{ s.color }}"></span>{{ s.student_name }}
+        {% if multi is defined and not multi %}<span>Ders</span>{% else %}<span class="dot" style="background:{{ s.color }}"></span>{{ s.student_name }}{% endif %}
         <span class="muted small">· {{ 'Online' if s.lesson_type == 'online' else 'Yüz yüze' }}</span></div>
     {% else %}
       <div class="small muted">Ders yok</div>

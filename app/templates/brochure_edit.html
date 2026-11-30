@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Tanıtım broşürü{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="small"><a href="{{ url_for('settings.index') }}#portal">← Ayarlar</a></div>
+    <h1>Tanıtım broşürü</h1>
+    <p class="muted" style="margin:0">Velilere ve öğrencilere portalın nasıl kullanılacağını anlatan kılavuz. Aynı metin portalda “Nasıl kullanılır?” sayfasında da görünür.</p>
+  </div>
+  <div class="form-actions" style="margin:0">
+    <a class="btn primary" href="{{ url_for('brochure.printable') }}" target="_blank" rel="noopener">Yazdır / PDF</a>
+    <a class="btn" href="{{ url_for('brochure.printable', kime='veli') }}" target="_blank" rel="noopener">Sadece veli</a>
+    <a class="btn" href="{{ url_for('brochure.printable', kime='ogrenci') }}" target="_blank" rel="noopener">Sadece öğrenci</a>
+  </div>
+</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div class="card" style="margin:0">
+    <form method="post" action="{{ url_for('brochure.save') }}">
+      {{ csrf() }}
+      {% for f in fields %}
+        <div class="field">
+          <label for="{{ f.key }}">{{ f.label }} {% if f.custom %}<span class="badge info">Değiştirildi</span>{% else %}<span class="badge cancelled">Varsayılan</span>{% endif %}</label>
+          {% if f.rows == 1 %}
+            <input type="text" id="{{ f.key }}" name="{{ f.key }}" value="{{ f.value }}" maxlength="{{ f.max }}">
+          {% else %}
+            <textarea id="{{ f.key }}" name="{{ f.key }}" rows="{{ f.rows }}" maxlength="{{ f.max }}">{{ f.value }}</textarea>
+          {% endif %}
+          <div class="hint">{{ f.hint }}</div>
+        </div>
+      {% endfor %}
+      <div class="form-actions">
+        <button class="btn primary">Kaydet</button>
+      </div>
+    </form>
+    {% if any_custom %}
+    <form method="post" action="{{ url_for('brochure.reset') }}" style="margin-top:10px" data-confirm="Tüm broşür metinleri varsayılana döndürülsün mü? Yaptığınız değişiklikler silinir.">
+      {{ csrf() }}<button class="btn sm danger">Tümünü varsayılana döndür</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin:0">
+    <h2>Yazım kuralları</h2>
+    <ul class="small" style="margin:0;padding-left:18px">
+      <li><code>## Başlık</code> ile başlayan satır ara başlık olur.</li>
+      <li><code>- </code> ile başlayan satırlar madde işaretli liste olur.</li>
+      <li><code>1. </code>, <code>2. </code> ile başlayan satırlar numaralı adım olur.</li>
+      <li>Boş satır yeni paragraf başlatır; diğer satırlar alt alta yazılır.</li>
+      <li><code>{portal_adresi}</code> yazdığınız yere Ayarlar'daki portal adresi gelir (şu an: <strong>{{ portal_url }}</strong>).</li>
+      <li>HTML kullanılmaz; yazdığınız her şey düz metin olarak görünür.</li>
+      <li>Bir alanı tamamen boşaltıp kaydederseniz o alan varsayılan metne döner.</li>
+    </ul>
+    <h2 style="margin-top:16px">Dağıtım</h2>
+    <ul class="small" style="margin:0;padding-left:18px">
+      <li>“Yazdır / PDF” sayfasında tarayıcının yazdır penceresinden <strong>PDF olarak kaydet</strong>i seçip WhatsApp'tan gönderebilir ya da kâğıda basabilirsiniz. Veli ve öğrenci bölümleri ayrı A4 sayfalardır.</li>
+      <li>Basılı broşürde kullanıcı adı ve şifre için elle doldurulacak boşluk vardır; broşüre hesap bilgisi yazılmaz. Hesaplar velinin sayfasındaki <strong>Portal erişimi</strong> bölümünden oluşturulur.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

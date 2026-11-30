@@ -126,8 +126,10 @@ def save_files(db, lesson_id, files):
         path = file_dir() / name
         f.save(path)
         original = Path(f.filename).name[:200]
-        db.execute("INSERT INTO lesson_files(lesson_id, path, name, size) VALUES (?, ?, ?, ?)",
-                   (lesson_id, f"{SUBDIR}/{name}", original, path.stat().st_size))
+        db.execute(  # yeni dosya sona eklenir
+            """INSERT INTO lesson_files(lesson_id, path, name, size, sort_order) VALUES (?, ?, ?, ?,
+                 (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM lesson_files WHERE lesson_id = ?))""",
+            (lesson_id, f"{SUBDIR}/{name}", original, path.stat().st_size, lesson_id))
         added.append(original)
     return added, errors
 
@@ -154,14 +156,26 @@ def send_lesson_file(row, download=False):
     return send_upload(current_app.config["UPLOAD_DIR"], row["path"], row["name"], download=download)
 
 
+FILE_ORDER = "ORDER BY sort_order, id"
+
+
+def lesson_files(db, lesson_id):
+    """Bir dersin dosyaları, belirlenen sırayla."""
+    return db.execute(f"SELECT * FROM lesson_files WHERE lesson_id = ? {FILE_ORDER}", (lesson_id,)).fetchall()
+
+
 def files_by_lesson(db, lesson_ids):
     out = {}
     if not lesson_ids:
         return out
     marks = ",".join("?" * len(lesson_ids))
-    for f in db.execute(f"SELECT * FROM lesson_files WHERE lesson_id IN ({marks}) ORDER BY id", list(lesson_ids)):
+    for f in db.execute(f"SELECT * FROM lesson_files WHERE lesson_id IN ({marks}) {FILE_ORDER}", list(lesson_ids)):
         out.setdefault(f["lesson_id"], []).append(f)
     return out
+
+
+def is_image(row):
+    return Path(row["path"]).suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
 
 
 # ---------------------------------------------------------------- sayfalar
@@ -332,10 +346,9 @@ def edit(lid):
             db.commit()
             flash("Ders kaydı kaydedildi.", "success")
             return redirect(url_for("lessons.edit", lid=lid))
-    files = db.execute("SELECT * FROM lesson_files WHERE lesson_id = ? ORDER BY id", (lid,)).fetchall()
-    return render_template("lesson_form.html", lesson=lesson, files=files, students=_students(),
+    return render_template("lesson_form.html", lesson=lesson, files=lesson_files(db, lid), students=_students(),
                            form=request.form or lesson, selected=lesson["student_id"], today=today_iso(),
-                           label=lesson_label)
+                           label=lesson_label, is_image=is_image)
 
 
 @bp.route("/dersler/<int:lid>/sil", methods=["POST"])
@@ -365,9 +378,33 @@ def delete_file(fid):
     if row is None:
         abort(404)
     lesson = _get(row["lesson_id"])
-    remove_file_from_disk(row["path"])
     db.execute("DELETE FROM lesson_files WHERE id = ?", (fid,))
     log("Ders dosyası silindi", f"{lesson['student_name']} · {lesson_label(lesson)} · {row['name']}", "lesson", lesson["id"])
     db.commit()
+    remove_file_from_disk(row["path"])  # kayıt silindikten sonra (commit olmazsa dosya yerinde kalsın)
     flash(f"{row['name']} silindi.", "success")
     return redirect(url_for("lessons.edit", lid=lesson["id"]))
+
+
+@bp.route("/dersler/<int:lid>/dosya-sirasi", methods=["POST"])
+def reorder_files(lid):
+    """Dersin dosyalarının yeni sırası: {"ids": [dosya id'leri, yeni sırayla]}.
+    Liste dersin dosyalarının TAMAMI olmalı (eksik, fazla, tekrar ya da başka dersin dosyası kabul edilmez)."""
+    db = get_db()
+    lesson = _get(lid)
+    ids = (request.get_json(silent=True) or {}).get("ids")
+    if not isinstance(ids, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        return {"error": "Geçersiz sıra"}, 400
+    files = lesson_files(db, lid)
+    if len(ids) != len(files) or set(ids) != {f["id"] for f in files}:
+        return {"error": "Dosya listesi güncel değil; sayfayı yenileyin."}, 409
+    if ids == [f["id"] for f in files]:
+        return {"ok": True, "changed": False}
+    for pos, fid in enumerate(ids, start=1):
+        db.execute("UPDATE lesson_files SET sort_order = ? WHERE id = ? AND lesson_id = ?", (pos, fid, lid))
+    names = {f["id"]: f["name"] for f in files}
+    log("Ders dosyalarının sırası değiştirildi",
+        f"{lesson['student_name']} · {lesson_label(lesson)} · " + ", ".join(names[i] for i in ids)[:500],
+        "lesson", lid)
+    db.commit()
+    return {"ok": True, "changed": True}

@@ -1,0 +1,10 @@
+{# Tanıtım broşürü metin blokları (app/brochure.py parse()). HTML üretilmez; her şey otomatik kaçışla basılır. #}
+{% macro blocks(items) -%}
+{%- for b in items %}
+  {%- if b.type == 'h' %}<h3 class="br-h">{{ b.text }}</h3>
+  {%- elif b.type == 'ul' %}<ul class="br-list">{% for i in b['items'] %}<li>{{ i }}</li>{% endfor %}</ul>
+  {%- elif b.type == 'ol' %}<ol class="br-list">{% for i in b['items'] %}<li>{{ i }}</li>{% endfor %}</ol>
+  {%- else %}<p class="br-p">{% for l in b['lines'] %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+  {%- endif %}
+{%- endfor %}
+{%- endmacro %}

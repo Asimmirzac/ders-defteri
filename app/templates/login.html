@@ -7,18 +7,22 @@
     <p class="muted" style="text-align:center;margin-top:0">Veli ve öğrenci girişi</p>
     <form method="post">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      {% set typed = request.form.get('username', '') if request.method == 'POST' else '' %}
       <div class="field">
         <label for="username">Kullanıcı adı</label>
-        <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" required autofocus>
+        <input type="text" id="username" name="username" value="{{ typed }}" autocomplete="username" autocapitalize="none"
+               autocorrect="off" spellcheck="false" required {{ '' if typed else 'autofocus' }}>
       </div>
       <div class="field">
         <label for="password">Şifre</label>
-        <input type="password" id="password" name="password" autocomplete="current-password" required>
+        <input type="password" id="password" name="password" autocomplete="current-password" required {{ 'autofocus' if typed }}>
+        <label class="check small" style="margin-top:6px;font-weight:400"><input type="checkbox" onchange="document.getElementById('password').type = this.checked ? 'text' : 'password'"> Şifreyi göster</label>
       </div>
-      <div class="field"><label class="check"><input type="checkbox" name="remember" value="1" checked> Beni hatırla (30 gün)</label></div>
+      <div class="field"><label class="check"><input type="checkbox" name="remember" value="1" checked> Beni hatırla (30 gün)</label>
+        <div class="hint">Ortak kullanılan bir cihazdaysanız işareti kaldırın.</div></div>
       <button class="btn primary block">Giriş yap</button>
     </form>
-    <p class="small muted" style="text-align:center;margin-bottom:0">Giriş bilgilerinizi bilmiyorsanız Enes Hoca ile iletişime geçin.</p>
+    <p class="small muted" style="text-align:center;margin-bottom:0">Giriş bilgileriniz yoksa ya da şifrenizi unuttuysanız Enes Hoca ile iletişime geçin.</p>
   </div>
 </div>
 {% endblock %}

@@ -172,6 +172,7 @@ CREATE TABLE IF NOT EXISTS lesson_files (
     path       TEXT NOT NULL,
     name       TEXT NOT NULL,
     size       INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,  -- dersin dosyaları bu sırayla gösterilir (personel + portal)
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_lesson_files_lesson ON lesson_files(lesson_id);

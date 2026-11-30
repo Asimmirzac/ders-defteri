@@ -20,9 +20,9 @@
   ('lessons.index', 'Dersler', 'book', ['lessons.']),
   ('notes.index', 'Notlar', 'note', ['notes.']),
   ('reports.index', 'Raporlar', 'chart', ['reports.']),
-  ('settings.index', 'Ayarlar', 'settings', ['settings.']),
+  ('settings.index', 'Ayarlar', 'settings', ['settings.', 'brochure.']),
 ] %}
-{% set mobile_nav = nav[:5] + [('main.more', 'Daha', 'menu', ['main.more', 'lessons.', 'notes.', 'reports.', 'settings.'])] %}
+{% set mobile_nav = nav[:5] + [('main.more', 'Daha', 'menu', ['main.more', 'lessons.', 'notes.', 'reports.', 'settings.', 'brochure.'])] %}
 {% macro is_active(prefixes, ep) -%}
   {%- set ns = namespace(a=false) -%}
   {%- for p in prefixes %}{% if ep.startswith(p) %}{% set ns.a = true %}{% endif %}{% endfor -%}
