@@ -218,7 +218,9 @@ def program():
     if not 2000 <= monday.year <= 2100:  # ?hafta=0001-01-01 gibi uç tarihler ±7 günde taşmasın (500 hatası)
         monday = this_monday
     return render_template(
-        "portal/program.html", days=_week_days(_ids(students), monday), label=week_label(monday),
+        # Sadece dersi olan günler (boş günler gösterilmez)
+        "portal/program.html", days=[d for d in _week_days(_ids(students), monday) if d["slots"]],
+        label=week_label(monday),
         prev=(monday - timedelta(days=7)).isoformat(), next=(monday + timedelta(days=7)).isoformat(),
         this_week=this_monday.isoformat(), is_this_week=monday == this_monday, today=today_iso(),
         multi=len(students) > 1,

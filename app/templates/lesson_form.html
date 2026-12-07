@@ -60,7 +60,7 @@
     <div class="field">
       <label for="files">PDF / görsel ekle</label>
       <input type="file" id="files" name="files" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*">
-      <div class="hint">Birden fazla dosya seçebilirsiniz. Toplam en fazla 25 MB.</div>
+      <div class="hint">Birden fazla dosya seçebilirsiniz. Toplam en fazla {{ upload_limit_mb() }} MB.</div>
     </div>
     <div class="form-actions">
       <button class="btn primary">{{ 'Kaydet' if lesson else 'Ders kaydını ekle' }}</button>

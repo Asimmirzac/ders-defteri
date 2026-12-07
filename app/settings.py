@@ -73,6 +73,20 @@ def save_schedule():
     return redirect(url_for("settings.index"))
 
 
+@bp.route("/ayarlar/yukleme", methods=["POST"])
+def save_upload_limit():
+    from . import MAX_UPLOAD_MB
+    mb = parse_int(request.form.get("upload_limit_mb"), 0)
+    if not 1 <= mb <= MAX_UPLOAD_MB:
+        flash(f"Yükleme sınırı 1 ile {MAX_UPLOAD_MB} MB arasında olmalı.", "error")
+        return redirect(url_for("settings.index") + "#yukleme")
+    set_setting("upload_limit_mb", mb)
+    log("Dosya yükleme sınırı değişti", f"{mb} MB", "settings")
+    get_db().commit()
+    flash(f"Dosya yükleme sınırı {mb} MB olarak kaydedildi.", "success")
+    return redirect(url_for("settings.index") + "#yukleme")
+
+
 # ------------------------------------------------------------ SMS taslakları
 
 @bp.route("/ayarlar/taslak", methods=["POST"])

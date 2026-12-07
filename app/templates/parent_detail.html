@@ -67,6 +67,13 @@
     {% if not acc.active %}<span class="badge cancelled">Kapalı</span>{% endif %}
     <span class="muted">· son giriş: {{ acc.last_login | tarihsaat if acc.last_login else 'hiç' }}</span></span>
   <span class="form-actions" style="margin:0">
+    <details class="inline-edit">
+      <summary class="btn sm">Kullanıcı adı</summary>
+      <form method="post" action="{{ url_for('access.rename', uid=acc.id) }}" class="inline">{{ csrf() }}
+        <input type="text" name="username" value="{{ acc.username }}" required pattern="[A-Za-z0-9_.\-]{3,32}"
+               autocomplete="off" autocapitalize="none" aria-label="Yeni kullanıcı adı" style="width:11em">
+        <button class="btn sm primary">Kaydet</button></form>
+    </details>
     <form method="post" action="{{ url_for('access.reset', uid=acc.id) }}" class="inline" data-confirm="Yeni şifre oluşturulsun mu? Eski şifre çalışmaz.">{{ csrf() }}<button class="btn sm">Şifre sıfırla</button></form>
     <form method="post" action="{{ url_for('access.toggle', uid=acc.id) }}" class="inline">{{ csrf() }}<button class="btn sm">{{ 'Kapat' if acc.active else 'Aç' }}</button></form>
     <form method="post" action="{{ url_for('access.delete', uid=acc.id) }}" class="inline" data-confirm="Portal hesabı silinsin mi?">{{ csrf() }}<button class="btn sm danger">Sil</button></form>

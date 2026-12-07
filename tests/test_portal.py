@@ -208,6 +208,10 @@ class PortalTest(unittest.TestCase):
         prog = pc.get(f"/portal/program?hafta={monday(1)}").get_data(as_text=True)
         self.assertIn("Ayşe", prog)
         self.assertIn("15:00", prog)
+        # Sadece dersi olan günler gösterilir (bu haftada yalnızca pazartesi)
+        self.assertIn("Pazartesi", prog)
+        self.assertNotIn("Salı", prog)
+        self.assertNotIn("Ders yok", prog)
         # Portal oturumu personel sayfalarını açmaz
         self.assertIn("/giris", pc.get("/veliler").headers["Location"])
         self.assertEqual(pc.get("/api/program").status_code, 401)

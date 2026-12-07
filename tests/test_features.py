@@ -386,6 +386,40 @@ class FeaturesTest(unittest.TestCase):
         self.assertEqual(parse_money("nan", 5), 5)
         self.assertEqual(parse_money("inf", 5), 5)
 
+    # ------------------------------------------------------------------ yükleme sınırı, portal kullanıcı adı
+    def test_upload_limit_setting(self):
+        from app import upload_limit_mb
+        with self.app.app_context():
+            self.assertEqual(upload_limit_mb(), 100)
+        self.c.post("/ayarlar/yukleme", data={"_csrf": self.t, "upload_limit_mb": "500"})
+        r = self.c.post("/ayarlar/yukleme", data={"_csrf": self.t, "upload_limit_mb": "1"})
+        self.assertEqual(r.status_code, 302)
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='upload_limit_mb'").fetchone()[0], "1")
+        big = io.BytesIO(b"x" * (1024 * 1024 + 10))
+        r = self.c.post("/dersler/yeni", data={"_csrf": self.t, "files": (big, "a.pdf")},
+                        content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 413)
+        self.assertIn("1 MB", r.get_data(as_text=True))
+        self.c.post("/ayarlar/yukleme", data={"_csrf": self.t, "upload_limit_mb": "100"})
+
+    def test_portal_username_rename(self):
+        self.c.post("/veliler/1/portal", data={"_csrf": self.t, "username": "eski.ad"})
+        with self.db() as conn:
+            uid = conn.execute("SELECT id FROM portal_users WHERE username='eski.ad'").fetchone()[0]
+        # Geçersiz ve alınmış adlar reddedilir
+        self.c.post(f"/portal-hesap/{uid}/kullanici-adi", data={"_csrf": self.t, "username": "a"})
+        self.c.post(f"/portal-hesap/{uid}/kullanici-adi", data={"_csrf": self.t, "username": "Enes"})
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT username FROM portal_users WHERE id=?", (uid,)).fetchone()[0], "eski.ad")
+        r = self.c.post(f"/portal-hesap/{uid}/kullanici-adi", data={"_csrf": self.t, "username": "Yeni.Ad"})
+        self.assertEqual(r.status_code, 302)
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT username FROM portal_users WHERE id=?", (uid,)).fetchone()[0], "yeni.ad")
+            self.assertTrue(conn.execute("SELECT 1 FROM audit_log WHERE action='Portal kullanıcı adı değişti'").fetchone())
+        self.assertIn("yeni.ad", self.c.get("/veliler/1").get_data(as_text=True))
+        self.c.post(f"/portal-hesap/{uid}/sil", data={"_csrf": self.t})
+
 
 if __name__ == "__main__":
     unittest.main()

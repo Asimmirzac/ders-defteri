@@ -26,6 +26,17 @@ def _load_env_file():
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+MAX_UPLOAD_MB = 100  # Cloudflare (ücretsiz plan) 100 MB üstü istekleri zaten geri çevirir
+
+
+def upload_limit_mb():
+    """Ayarlar → Dosya yükleme sınırı (MB), 1..MAX_UPLOAD_MB."""
+    try:
+        return max(1, min(MAX_UPLOAD_MB, int(db.get_settings()["upload_limit_mb"])))
+    except (ValueError, KeyError):
+        return MAX_UPLOAD_MB
+
+
 def create_app():
     _load_env_file()
     data_dir = Path(os.environ.get("DATA_DIR", BASE_DIR / "data")).resolve()
@@ -37,7 +48,7 @@ def create_app():
         DATABASE=str(data_dir / "odeme.db"),
         UPLOAD_DIR=str(data_dir / "uploads"),
         BACKUP_DIR=str(data_dir / "backups"),
-        MAX_CONTENT_LENGTH=25 * 1024 * 1024,
+        MAX_CONTENT_LENGTH=MAX_UPLOAD_MB * 1024 * 1024,  # üst sınır; asıl sınır ayarlardan (upload_limit_mb)
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
@@ -59,6 +70,12 @@ def create_app():
         if "_csrf" not in session:
             session["_csrf"] = secrets.token_urlsafe(32)
         return session["_csrf"]
+
+    @app.before_request
+    def upload_limit():
+        # Yükleme sınırı Ayarlar'dan değiştirilebilir; form okunmadan (CSRF kontrolünden önce) uygulanmalı
+        if request.method in ("POST", "PUT", "PATCH") and request.content_length:
+            request.max_content_length = upload_limit_mb() * 1024 * 1024
 
     @app.before_request
     def check_csrf():
@@ -91,6 +108,7 @@ def create_app():
 
     app.jinja_env.globals.update(
         csrf_token=csrf_token,
+        upload_limit_mb=upload_limit_mb,
         DAYS=utils.DAYS,
         METHODS=utils.METHODS,
         hhmm=utils.minutes_to_hhmm,
@@ -128,13 +146,15 @@ def create_app():
     from flask import render_template
     from werkzeug.exceptions import HTTPException
 
-    messages = {404: "Sayfa bulunamadı.", 413: "Dosya çok büyük (en fazla 25 MB).", 500: "Beklenmeyen bir hata oluştu."}
+    messages = {404: "Sayfa bulunamadı.", 500: "Beklenmeyen bir hata oluştu."}
 
     @app.errorhandler(HTTPException)
     def http_error(e):
         if request.path.startswith("/api/"):
             return {"error": e.description}, e.code
-        msg = messages.get(e.code) if e.code in (404, 413) else e.description
+        msg = messages.get(e.code) if e.code == 404 else e.description
+        if e.code == 413:
+            msg = f"Dosya çok büyük (toplam en fazla {upload_limit_mb()} MB)."
         if g.get("user") is None:
             # Veli/öğrenci (ya da giriş yapmamış biri): yönetim menüsü olmadan, portal görünümünde
             try:

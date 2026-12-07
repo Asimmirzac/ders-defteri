@@ -9,7 +9,7 @@
   {% if not is_this_week %}<a class="btn sm" href="?hafta={{ this_week }}">Bu haftaya dön</a>{% endif %}
 </div>
 <div class="card">
-  {% if not days | selectattr('slots') | list %}<p class="muted small" style="margin-top:0">Bu hafta için planlanmış ders yok.</p>{% endif %}
+  {% if not days %}<p class="muted small" style="margin-top:0">Bu hafta için planlanmış ders yok.</p>{% endif %}
   {% include "portal/_week.html" %}
 </div>
 {% endblock %}

@@ -11,6 +11,7 @@ DEFAULT_SETTINGS = {
     "schedule_end_hour": "22",
     "slot_minutes": "60",
     "backup_limit_mb": "100",
+    "upload_limit_mb": "100",        # dosya yükleme sınırı (dekont + ders dosyaları), en fazla 100
     "telegram_enabled": "0",
     "telegram_token": "",
     "telegram_chat_id": "",          # eski tek sohbet ayarı (telegram_chats tablosuna taşındı)

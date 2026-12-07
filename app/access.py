@@ -151,6 +151,28 @@ def reset(uid):
     return redirect(url_for("main.parent_detail", pid=pid) + "#portal")
 
 
+@bp.route("/portal-hesap/<int:uid>/kullanici-adi", methods=["POST"])
+def rename(uid):
+    db = get_db()
+    row = _get(uid)
+    pid, name, kind = _owner(db, row)
+    back = redirect(url_for("main.parent_detail", pid=pid) + "#portal")
+    username = request.form.get("username", "").strip().lower()
+    if username == row["username"].lower():
+        return back
+    if not re.fullmatch(r"[a-z0-9_.\-]{3,32}", username):
+        flash("Kullanıcı adı 3-32 karakter olmalı (küçük harf, rakam, . _ -).", "error")
+        return back
+    if username_taken(db, username):
+        flash("Bu kullanıcı adı alınmış.", "error")
+        return back
+    db.execute("UPDATE portal_users SET username = ? WHERE id = ?", (username, uid))
+    log("Portal kullanıcı adı değişti", f"{name} ({kind}): {row['username']} → {username}", "portal", uid)
+    db.commit()
+    flash(f"{name} kullanıcı adı “{username}” oldu. Şifre aynı; yeni adı kişiye bildirmeyi unutmayın.", "success")
+    return back
+
+
 @bp.route("/portal-hesap/<int:uid>/durum", methods=["POST"])
 def toggle(uid):
     db = get_db()
