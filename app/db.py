@@ -162,6 +162,44 @@ def _migrate(conn):
         "UPDATE message_templates SET name = ?, body = ? WHERE body = ?",
         ("Ödeme bilgisi", PAYMENT_TEMPLATE, OLD_DEFAULT_BODY),
     )
+    _dedupe_slots(conn)
+
+
+def _dedupe_slots(conn):
+    """Aynı öğrenciye aynı hafta/gün/saatte birden fazla ders (yanlışlıkla oluşan kopyalar) tek derse indirilir,
+    sonra benzersiz indeks bunun bir daha olmasını engeller. Ders kaydı (konu/ödev/dosya) olan kopya tercih edilir;
+    silinen kopyanın dolu kaydı korunur (bağı kopar), boş kaydı silinir."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'ux_slots_student_time'").fetchone():
+        return
+    groups = conn.execute(
+        """SELECT student_id, week_start, day, start_min FROM schedule_slots
+           GROUP BY student_id, week_start, day, start_min HAVING COUNT(*) > 1"""
+    ).fetchall()
+    removed = 0
+    for sid, week, day, m in groups:
+        ids = [r[0] for r in conn.execute(
+            """SELECT sl.id FROM schedule_slots sl
+               WHERE sl.student_id = ? AND sl.week_start = ? AND sl.day = ? AND sl.start_min = ?
+               ORDER BY EXISTS(SELECT 1 FROM lessons l WHERE l.slot_id = sl.id) DESC, sl.id""",
+            (sid, week, day, m))]
+        for slot_id in ids[1:]:
+            for lid, topic, hw, pnote in conn.execute(
+                    "SELECT id, topic, homework, private_note FROM lessons WHERE slot_id = ?", (slot_id,)).fetchall():
+                has_file = conn.execute("SELECT 1 FROM lesson_files WHERE lesson_id = ?", (lid,)).fetchone()
+                if (topic or hw or pnote or "").strip() or has_file:
+                    conn.execute("UPDATE lessons SET slot_id = NULL WHERE id = ?", (lid,))
+                else:
+                    conn.execute("DELETE FROM lessons WHERE id = ?", (lid,))
+            conn.execute("DELETE FROM schedule_slots WHERE id = ?", (slot_id,))
+            removed += 1
+    if removed:
+        conn.execute(
+            "INSERT INTO audit_log(username, action, detail, entity) VALUES ('sistem', ?, ?, 'slot')",
+            ("Programdaki yinelenen dersler temizlendi",
+             f"Aynı öğrenciye aynı saatte açılmış {removed} kopya ders silindi"),
+        )
+    conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS ux_slots_student_time
+                    ON schedule_slots(student_id, week_start, day, start_min)""")
 
 
 def get_settings():

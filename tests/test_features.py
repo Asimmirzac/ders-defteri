@@ -106,6 +106,93 @@ class FeaturesTest(unittest.TestCase):
         self.assertIn("Programda ders taşındı", actions)
         self.assertIn("Programda ders süresi değişti", actions)
 
+    def test_schedule_no_duplicate_lessons(self):
+        w = monday(6)
+        r = self.api("post", "/api/program", {"week": w, "student_id": 1, "day": 5, "start_min": 1020})
+        self.assertEqual(r.status_code, 201)
+        # Aynı öğrenciye aynı saate ikinci ders açılamaz (çift tık / yanlış tık kopyası)
+        r = self.api("post", "/api/program", {"week": w, "student_id": 1, "day": 5, "start_min": 1020})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(len(self.slots(w)), 1)
+        # Başka öğrenci aynı saate eklenebilir
+        r = self.api("post", "/api/program", {"week": w, "student_id": 2, "day": 5, "start_min": 1020})
+        self.assertEqual(r.status_code, 201)
+        # 2 saatlik bloğu 1 saat aşağı kaydırmak (kendi saatiyle çakışan taşıma) çalışır
+        ids = self.api("post", "/api/program", {"week": w, "student_id": 1, "day": 2, "start_min": 600,
+                                                "blocks": 2}).get_json()["ids"]
+        r = self.api("post", "/api/program/blok", {"ids": ids, "start_min": 660})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        r = self.api("post", "/api/program/blok", {"ids": ids, "start_min": 600, "blocks": 3})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(sorted(s["start_min"] for s in self.slots(w) if s["day"] == 2), [600, 660, 720])
+        # Tekli taşıma da öğrencinin kendi dersinin üstüne gidemez
+        one = [s for s in self.slots(w) if s["day"] == 2 and s["start_min"] == 720][0]["id"]
+        r = self.api("patch", f"/api/program/{one}", {"start_min": 600})
+        self.assertEqual(r.status_code, 409)
+
+    def test_missing_lessons_count_blocks_not_rows(self):
+        # Geçen hafta Pazar 17:00–18:00, 2 yarım saatlik satır (1 saatlik tek ders)
+        w = monday(-1)
+        with self.db() as conn:
+            conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('slot_minutes', '30')")
+        r = self.api("post", "/api/program", {"week": w, "student_id": 2, "day": 6, "start_min": 1020, "blocks": 2})
+        self.assertEqual(len(r.get_json()["ids"]), 2)
+        html = self.c.get("/dersler?ogrenci=2").get_data(as_text=True)
+        self.assertIn("17:00–18:00", html)
+        self.assertNotIn("17:30", html)  # ikinci yarım saat ayrı "girilmemiş ders" olmaz
+        # Konu bloğun ilk dersine girilince ders listeden düşer
+        self.api("post", "/api/program/blok", {"ids": r.get_json()["ids"], "topic": "Limit"})
+        self.assertNotIn("17:00–18:00", self.c.get("/dersler?ogrenci=2").get_data(as_text=True))
+        with self.db() as conn:
+            conn.execute("DELETE FROM settings WHERE key = 'slot_minutes'")
+
+    def test_lesson_record_found_on_any_block_row(self):
+        # Kayıt bloğun 2. satırına bağlıysa (ör. 17:00 dersine sonradan üstten 16:30 eklenmiş) aynı kayıt bulunur
+        w = monday(7)
+        with self.db() as conn:
+            conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('slot_minutes', '30')")
+        try:
+            late = self.api("post", "/api/program", {"week": w, "student_id": 1, "day": 0, "start_min": 1050}).get_json()["id"]
+            self.api("post", "/api/program/blok", {"ids": [late], "topic": "Olasılık"})
+            early = self.api("post", "/api/program", {"week": w, "student_id": 1, "day": 0, "start_min": 1020}).get_json()["id"]
+            # Diyalog bloğun ilk satırıyla (early) konuyu kaydeder: yeni kayıt açılmaz, var olan güncellenir
+            r = self.api("post", "/api/program/blok", {"ids": [early, late], "topic": "Olasılık 2"})
+            self.assertEqual(r.status_code, 200)
+            with self.db() as conn:
+                rows = conn.execute("SELECT topic FROM lessons WHERE slot_id IN (?, ?)", (early, late)).fetchall()
+            self.assertEqual([x[0] for x in rows], ["Olasılık 2"])
+            # "Ders kaydı" bağlantısı (ilk satır) var olan kayda gider
+            loc = self.c.get(f"/dersler/program/{early}").headers["Location"]
+            with self.db() as conn:
+                lid = conn.execute("SELECT id FROM lessons WHERE slot_id = ?", (late,)).fetchone()[0]
+            self.assertTrue(loc.endswith(f"/dersler/{lid}"))
+            # Kısaltınca kayıt silinen satırla birlikte bağını kaybetmez, kalan satıra geçer
+            r = self.api("post", "/api/program/blok", {"ids": [early, late], "blocks": 1})
+            with self.db() as conn:
+                row = conn.execute("SELECT slot_id, start_min FROM lessons WHERE id = ?", (lid,)).fetchone()
+            self.assertEqual(tuple(row), (early, 1020))
+        finally:
+            with self.db() as conn:
+                conn.execute("DELETE FROM settings WHERE key = 'slot_minutes'")
+
+    def test_dedupe_existing_duplicate_slots(self):
+        from app.db import _dedupe_slots
+        conn = sqlite3.connect(":memory:")
+        conn.executescript((__import__("pathlib").Path(__file__).parent.parent / "app" / "schema.sql")
+                           .read_text(encoding="utf-8"))
+        conn.execute("INSERT INTO parents(name) VALUES ('V')")
+        conn.execute("INSERT INTO students(parent_id, name) VALUES (1, 'Ö')")
+        for _ in range(3):
+            conn.execute("INSERT INTO schedule_slots(student_id, week_start, day, start_min) VALUES (1, '2026-11-30', 6, 1020)")
+        conn.execute("INSERT INTO lessons(student_id, slot_id, lesson_date, start_min, lesson_type, topic) "
+                     "VALUES (1, 2, '2026-12-06', 1020, 'inperson', 'Konu')")
+        _dedupe_slots(conn)
+        self.assertEqual([r[0] for r in conn.execute("SELECT id FROM schedule_slots")], [2])  # kaydı olan kalır
+        self.assertEqual(conn.execute("SELECT slot_id FROM lessons").fetchone()[0], 2)
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO schedule_slots(student_id, week_start, day, start_min) VALUES (1, '2026-11-30', 6, 1020)")
+        _dedupe_slots(conn)  # ikinci çalıştırma zararsız
+
     def test_busy_blocks_and_external(self):
         w = monday(4)
         self.api("post", "/api/dolu", {"week": w, "day": 2, "start_min": 600, "count": 2, "label": "Okul"})

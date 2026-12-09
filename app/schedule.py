@@ -122,6 +122,13 @@ def _has_lesson(db, week, day, start_min):
     ).fetchone() is not None
 
 
+def _student_has_lesson(db, week, day, start_min, sid, exclude_id=None):
+    return db.execute(
+        "SELECT 1 FROM schedule_slots WHERE week_start = ? AND day = ? AND start_min = ? AND student_id = ? AND id IS NOT ?",
+        (week, day, start_min, sid, exclude_id),
+    ).fetchone() is not None
+
+
 def _validate(data, partial=False):
     start, end, slot = _grid_settings()
     out = {}
@@ -195,15 +202,16 @@ def api_create():
         return {"error": err}, 400
     if _is_busy(db, week, vals["day"], vals["start_min"]):
         return {"error": BUSY_MSG}, 409
+    if _student_has_lesson(db, week, vals["day"], vals["start_min"], sid):
+        return {"error": f"{_student_name(db, sid)} için bu saatte zaten ders var."}, 409
     _, end, slot = _grid_settings()
     wanted = min(max(parse_int(data.get("blocks"), 1), 1), 48)  # art arda kaç blok (ör. 2 saatlik ders)
     ltype, note = vals.get("lesson_type", "inperson"), vals.get("note", "")
     ids = []
     for k in range(wanted):
         m = vals["start_min"] + k * slot
-        if k and (m >= end * 60 or _is_busy(db, week, vals["day"], m) or db.execute(
-                "SELECT 1 FROM schedule_slots WHERE week_start = ? AND day = ? AND start_min = ? AND student_id = ?",
-                (week, vals["day"], m, sid)).fetchone()):
+        if k and (m >= end * 60 or _is_busy(db, week, vals["day"], m)
+                  or _student_has_lesson(db, week, vals["day"], m, sid)):
             break  # blok bir sonraki dolu saate / programın sonuna kadar uzar
         cur = db.execute(
             """INSERT INTO schedule_slots(student_id, week_start, day, start_min, lesson_type, note)
@@ -241,6 +249,8 @@ def api_update(slot_id):
     moved = (day, m) != (old["day"], old["start_min"])
     if moved and _is_busy(db, old["week_start"], day, m):
         return {"error": BUSY_MSG}, 409
+    if moved and _student_has_lesson(db, old["week_start"], day, m, old["student_id"], slot_id):
+        return {"error": f"{_student_name(db, old['student_id'])} için bu saatte zaten ders var."}, 409
     sets = ", ".join(f"{k} = ?" for k in vals)
     db.execute(f"UPDATE schedule_slots SET {sets}, gcal_synced = 0 WHERE id = ?", (*vals.values(), slot_id))
     lesson_mod.sync_from_slot(db, slot_id)
@@ -326,20 +336,30 @@ def api_block():
 
     ltype = vals.get("lesson_type", first["lesson_type"])
     note = vals.get("note", first["note"])
-    for k, m in enumerate(targets):
-        if k < n_old:
-            r = rows[k]
-            if (r["day"], r["start_min"], r["lesson_type"], r["note"]) != (day, m, ltype, note):
-                db.execute("UPDATE schedule_slots SET day = ?, start_min = ?, lesson_type = ?, note = ?, gcal_synced = 0 "
-                           "WHERE id = ?", (day, m, ltype, note, r["id"]))
-                lesson_mod.sync_from_slot(db, r["id"])
-        else:
-            cur = db.execute("""INSERT INTO schedule_slots(student_id, week_start, day, start_min, lesson_type, note)
-                                VALUES (?, ?, ?, ?, ?, ?)""", (sid, week, day, m, ltype, note))
-            lesson_mod.relink_slot(db, cur.lastrowid)
+    # Kısaltılırken ders kaydı silinecek bir satıra bağlıysa (ve kalanlarda kayıt yoksa) ilk satıra taşınır
+    kept = [r["id"] for r in rows[:n]]
+    if not db.execute(f"SELECT 1 FROM lessons WHERE slot_id IN ({', '.join('?' * len(kept))})", kept).fetchone():
+        for r in rows[n:]:
+            if db.execute("UPDATE lessons SET slot_id = ? WHERE slot_id = ?", (first["id"], r["id"])).rowcount:
+                lesson_mod.sync_from_slot(db, first["id"])
+                break
+    # Sıra önemli (öğrenci+saat benzersiz): önce fazlalar silinir, değişecek satırlar geçici saate
+    # alınır, sonra yerlerine yazılır, en son yeni satırlar eklenir.
     for r in rows[n:]:
         _before_delete(db, r)
         db.execute("DELETE FROM schedule_slots WHERE id = ?", (r["id"],))
+    changed = [(r, m) for r, m in zip(rows, targets)
+               if (r["day"], r["start_min"], r["lesson_type"], r["note"]) != (day, m, ltype, note)]
+    for r, _m in changed:
+        db.execute("UPDATE schedule_slots SET start_min = ? WHERE id = ?", (-r["id"], r["id"]))
+    for r, m in changed:
+        db.execute("UPDATE schedule_slots SET day = ?, start_min = ?, lesson_type = ?, note = ?, gcal_synced = 0 "
+                   "WHERE id = ?", (day, m, ltype, note, r["id"]))
+        lesson_mod.sync_from_slot(db, r["id"])
+    for m in targets[n_old:]:
+        cur = db.execute("""INSERT INTO schedule_slots(student_id, week_start, day, start_min, lesson_type, note)
+                            VALUES (?, ?, ?, ?, ?, ?)""", (sid, week, day, m, ltype, note))
+        lesson_mod.relink_slot(db, cur.lastrowid)
     topic_changed = "topic" in data and lesson_mod.set_topic_for_slot(db, first["id"], data.get("topic"))
 
     new_span = _span(week, day, targets[0], n, slot)

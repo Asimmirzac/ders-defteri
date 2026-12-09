@@ -219,8 +219,14 @@
     } catch (e) { App.toast(e.message); }
   }
 
+  let creating = false; // aynı anda ikinci ekleme isteği (çift tık/dokunma) gitmesin
   async function createSlot(studentId, day, min, extra = {}) {
     if (isBusyAt(day, min)) { App.toast("Bu saat dolu olarak işaretli. Önce dolu işaretini kaldırın."); return; }
+    if (slots.some((s) => s.student_id === studentId && s.day === day && s.start_min === min)) {
+      App.toast("Bu öğrencinin bu saatte zaten dersi var."); return;
+    }
+    if (creating) return;
+    creating = true;
     try {
       const type = extra.lesson_type || document.querySelector('input[name="new_type"]:checked')?.value || "inperson";
       await App.api("/api/program", "POST", { week: WEEK, student_id: studentId, day, start_min: min, lesson_type: type, ...extra });
@@ -230,7 +236,7 @@
       const off = info.find((x) => x.kind === "resmi");
       if (off) { App.toast(`Dikkat: ${off.name}${off.half ? " (yarım gün)" : ""} gününe ders eklendi`); return; }
       App.toast(type === "online" ? "Online ders eklendi · alt kenarından çekerek uzatabilirsiniz" : "Yüz yüze ders eklendi · alt kenarından çekerek uzatabilirsiniz");
-    } catch (e) { App.toast(e.message); }
+    } catch (e) { App.toast(e.message); } finally { creating = false; }
   }
 
   function moveBlock(b, day, r0) {
@@ -289,7 +295,7 @@
     const dur = document.getElementById("dlg-blocks");
     typeSel.value = b.lesson_type;
     note.value = b.note || "";
-    topic.value = b.items[0].topic || "";
+    topic.value = b.topic || ""; // kayıt bloğun herhangi bir satırına bağlı olabilir
     fillDuration(dur, b);
     document.getElementById("dlg-lesson-link").href = `/dersler/program/${b.ids[0]}`;
     document.getElementById("dlg-files").textContent = b.files ? `· ${b.files} dosya ekli` : "";
@@ -438,10 +444,12 @@
     highlight(cells);
   }
 
+  let suppressClickUntil = 0; // sürükleme bitince tarayıcının gönderdiği "click" yeni ders açmasın
   function onPointerUp(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
     const d = drag;
     drag = null;
+    if (d.mode === "resize" || d.active) suppressClickUntil = Date.now() + 400;
     if (d.mode === "resize") {
       d.el.classList.remove("resizing");
       if (d.n !== d.b.n) blockApi(d.b, { blocks: d.n }, `${d.b.kind === "busy" ? "Dolu saat" : d.b.name}: ${hhmm(d.b.start)}–${hhmm(d.b.start + d.n * SLOT)} (${hoursTxt(d.n)} saat)`);
@@ -457,6 +465,7 @@
       else setPicked(d.src);
       return;
     }
+    if (picked) setPicked(null);
     const t = d.target;
     if (!t) return;
     if (t.trash) { if (d.b) deleteBlock(d.b); return; }
@@ -489,16 +498,22 @@
   document.addEventListener("pointermove", onPointerMove, { passive: false });
   document.addEventListener("pointerup", onPointerUp);
   document.addEventListener("pointercancel", onPointerCancel);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drag) onPointerCancel(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (drag) onPointerCancel();
+    else if (picked) setPicked(null);
+  });
 
   // Dokunmatik mod: seçili öğrenciyi boş hücreye yerleştir
   grid.addEventListener("click", (e) => {
     const cell = e.target.closest(".cell");
-    if (!cell || !picked) return;
+    if (!cell || !picked || Date.now() < suppressClickUntil) return;
     const day = parseInt(cell.dataset.day, 10);
     const min = parseInt(cell.dataset.min, 10);
-    if (picked.dataset.busy) { const o = busyOptions(); createBusy(day, min, o.count, o.label); }
-    else createSlot(parseInt(picked.dataset.student, 10), day, min);
+    const p = picked;
+    setPicked(null); // seçim tek kullanımlık: sonraki tıklamalar yanlışlıkla yeni ders açmasın
+    if (p.dataset.busy) { const o = busyOptions(); createBusy(day, min, o.count, o.label); }
+    else createSlot(parseInt(p.dataset.student, 10), day, min);
   });
 
   window.addEventListener("resize", () => { clearTimeout(window._rt); window._rt = setTimeout(render, 150); });

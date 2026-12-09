@@ -12,7 +12,7 @@ from flask import (Blueprint, abort, current_app, flash, redirect, render_templa
                    send_from_directory, url_for)
 
 from .audit import log
-from .db import get_db
+from .db import get_db, get_settings
 from .utils import MONTHS, DAYS, minutes_to_hhmm, parse_int, today_iso
 
 bp = Blueprint("lessons", __name__)
@@ -77,13 +77,42 @@ def before_slot_delete(db, slot_id):
         db.execute("UPDATE lessons SET slot_id = NULL WHERE id = ?", (lesson["id"],))
 
 
-def lesson_for_slot(db, slot_id, create=True):
-    row = db.execute("SELECT * FROM lessons WHERE slot_id = ?", (slot_id,)).fetchone()
-    if row or not create:
-        return row
+def block_slot_ids(db, slot_id):
+    """Dersin programda birlikte göründüğü blok: aynı gün art arda aynı öğrenci/tür/not satırları (başlangıca göre)."""
     s = db.execute("SELECT * FROM schedule_slots WHERE id = ?", (slot_id,)).fetchone()
     if s is None:
+        return []
+    step = parse_int(get_settings()["slot_minutes"], 60)
+    step = step if step in (30, 45, 60, 90, 120) else 60
+    rows = db.execute(
+        """SELECT id, start_min FROM schedule_slots WHERE week_start = ? AND day = ? AND student_id = ?
+           AND lesson_type = ? AND note = ? ORDER BY start_min, id""",
+        (s["week_start"], s["day"], s["student_id"], s["lesson_type"], s["note"])).fetchall()
+    run = []
+    for r in rows:
+        if run and r["start_min"] != run[-1]["start_min"] + step:
+            if any(x["id"] == slot_id for x in run):
+                break
+            run = []
+        run.append(r)
+    return [r["id"] for r in run]
+
+
+def lesson_for_slot(db, slot_id, create=True):
+    """Programdaki dersin kaydı. 1 saatlik ders birkaç yarım saatlik satır olabilir; kayıt bloğun hangi satırına
+    bağlıysa o bulunur (içi dolu olan öncelikli). Yoksa bloğun ilk satırına açılır."""
+    ids = block_slot_ids(db, slot_id) or [slot_id]
+    marks = ",".join("?" * len(ids))
+    row = db.execute(
+        f"""SELECT * FROM lessons l WHERE slot_id IN ({marks})
+            ORDER BY (topic != '' OR homework != '' OR private_note != ''
+                      OR EXISTS (SELECT 1 FROM lesson_files f WHERE f.lesson_id = l.id)) DESC, id""", ids).fetchone()
+    if row or not create:
+        return row
+    s = db.execute("SELECT * FROM schedule_slots WHERE id = ?", (ids[0],)).fetchone()
+    if s is None:
         return None
+    slot_id = s["id"]
     cur = db.execute(
         "INSERT INTO lessons(student_id, slot_id, lesson_date, start_min, lesson_type) VALUES (?, ?, ?, ?, ?)",
         (s["student_id"], slot_id, slot_date(s["week_start"], s["day"]), s["start_min"], s["lesson_type"]),
@@ -217,25 +246,44 @@ def index():
         args += [f"%{q}%"] * 3
     rows = db.execute(sql + " ORDER BY l.lesson_date DESC, l.start_min DESC LIMIT 300", args).fetchall()
 
-    # Son 3 haftada programda olup konusu girilmemiş geçmiş dersler
+    # Son 3 haftada programda olup konusu girilmemiş geçmiş dersler. Programdaki gibi art arda aynı
+    # öğrenci/tür/not saatleri TEK ders sayılır (1 saatlik ders = 2 yarım saatlik satır olabilir);
+    # bloğun herhangi bir satırında konu/dosya varsa ders girilmiş sayılır.
     today = date.today()
     start = today - timedelta(days=21)
     monday = start - timedelta(days=start.weekday())
-    missing = []
+    step = parse_int(get_settings()["slot_minutes"], 60) or 60
     pend_args = [monday.isoformat()]
-    pend_sql = """SELECT sl.*, s.name student_name, s.color FROM schedule_slots sl
-                  JOIN students s ON s.id = sl.student_id
+    pend_sql = """SELECT sl.*, s.name student_name, s.color,
+                         (l.id IS NOT NULL AND (l.topic != '' OR EXISTS
+                             (SELECT 1 FROM lesson_files f WHERE f.lesson_id = l.id))) entered
+                  FROM schedule_slots sl JOIN students s ON s.id = sl.student_id
                   LEFT JOIN lessons l ON l.slot_id = sl.id
-                  WHERE sl.week_start >= ? AND (l.id IS NULL OR (l.topic = '' AND NOT EXISTS
-                        (SELECT 1 FROM lesson_files f WHERE f.lesson_id = l.id)))"""
+                  WHERE sl.week_start >= ?"""
     if sid:
         pend_sql += " AND sl.student_id = ?"
         pend_args.append(sid)
+    pend_sql += " ORDER BY sl.week_start, sl.day, sl.student_id, sl.lesson_type, sl.note, sl.start_min"
+    runs = []
     for s in db.execute(pend_sql, pend_args).fetchall():
-        d = slot_date(s["week_start"], s["day"])
-        if d < today.isoformat() or (d == today.isoformat() and s["start_min"] <= datetime.now().hour * 60 + datetime.now().minute):
-            missing.append(dict(id=s["id"], student_name=s["student_name"], color=s["color"],
-                                label=lesson_label({"lesson_date": d, "start_min": s["start_min"]}), sort=(d, s["start_min"])))
+        key = (s["week_start"], s["day"], s["student_id"], s["lesson_type"], s["note"])
+        last = runs[-1] if runs else None
+        if last and last["key"] == key and last["end"] == s["start_min"]:
+            last["end"] += step
+            last["entered"] = last["entered"] or bool(s["entered"])
+        else:
+            runs.append(dict(key=key, id=s["id"], student_name=s["student_name"], color=s["color"],
+                             date=slot_date(s["week_start"], s["day"]), start=s["start_min"],
+                             end=s["start_min"] + step, entered=bool(s["entered"])))
+    now_min = datetime.now().hour * 60 + datetime.now().minute
+    missing = []
+    for r in runs:
+        if r["entered"] or not (r["date"] < today.isoformat() or (r["date"] == today.isoformat() and r["start"] <= now_min)):
+            continue
+        missing.append(dict(id=r["id"], student_name=r["student_name"], color=r["color"],
+                            label=f"{lesson_label({'lesson_date': r['date'], 'start_min': r['start']})}–"
+                                  f"{minutes_to_hhmm(r['end'])}",
+                            sort=(r["date"], r["start"])))
     missing.sort(key=lambda x: x["sort"], reverse=True)
     return render_template("lessons.html", rows=rows, students=_students(), sid=sid, q=q,
                            missing=missing[:30], label=lesson_label)
