@@ -55,6 +55,7 @@ def load_portal_user():
         else:
             g.portal = dict(row)
             g.portal["display_name"] = row["parent_name"] if row["role"] == "parent" else row["student_name"]
+            g.portal_presentation = presentation_visible()
     if g.portal is None and request.endpoint not in OPEN_ENDPOINTS:
         return redirect(url_for("auth.login", next=request.path if request.method == "GET" and request.path != "/portal/" else None))
 
@@ -299,8 +300,16 @@ def tour_done():
     return redirect(url_for("portal.home"))
 
 
+def presentation_visible():
+    """Tanıtım sunumu portalda gösterilsin mi (Ayarlar → Tanıtım sunumu → "Portalda göster")."""
+    return get_settings().get("presentation_portal") == "1"
+
+
 @bp.route("/sunum")
 def presentation():
-    """Tanıtım sunumu (Ayarlar → Tanıtım sunumu); personelle aynı slaytlar, geri bağlantısı portala."""
+    """Tanıtım sunumu (Ayarlar → Tanıtım sunumu); personelle aynı slaytlar, geri bağlantısı portala.
+    Ayar kapalıyken (varsayılan) veli/öğrenci için yok sayılır: 404."""
+    if not presentation_visible():
+        abort(404)
     from .presentation import content
     return render_template("presentation.html", c=content(), back_url=url_for("portal.home"), back_label="Portal")

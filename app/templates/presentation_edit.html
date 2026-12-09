@@ -6,7 +6,8 @@
   <div>
     <div class="small"><a href="{{ url_for('settings.index') }}#portal">← Ayarlar</a></div>
     <h1>Tanıtım sunumu</h1>
-    <p class="muted" style="margin:0">Enes Kayar'ı, ders yaklaşımını ve ders portalını anlatan slaytlar ({{ slide_count }} slayt). Ön görüşmede tablet ya da bilgisayardan gösterebilirsiniz; veli ve öğrenciler portalda “Tanıtım” sayfasında görür.</p>
+    <p class="muted" style="margin:0">Enes Kayar'ı, ders yaklaşımını ve ders portalını anlatan slaytlar ({{ slide_count }} slayt). Ön görüşmede tablet ya da bilgisayardan gösterebilirsiniz.
+      {% if in_portal %}Veli ve öğrenciler portalda “Tanıtım” sayfasında görür.{% else %}Şu an portalda <strong>gizli</strong>; sadece siz görürsünüz.{% endif %}</p>
   </div>
   <div class="form-actions" style="margin:0">
     <a class="btn primary" href="{{ url_for('presentation.show') }}" target="_blank" rel="noopener">{{ icon('slides') }} Sunumu aç</a>
@@ -15,6 +16,13 @@
 
 <div class="grid grid-2" style="align-items:start">
   <div class="card" style="margin:0">
+    <form method="post" action="{{ url_for('presentation.portal_visibility') }}" style="margin-bottom:14px">
+      {{ csrf() }}
+      <label class="check"><input type="checkbox" name="presentation_portal" value="1" {{ 'checked' if in_portal }} onchange="this.form.submit()">
+        Veli ve öğrenciler portalda görsün</label>
+      <div class="hint">Kapalıyken portalda “Tanıtım” bağlantısı görünmez, adres de açılmaz.</div>
+      <noscript><button class="btn sm">Kaydet</button></noscript>
+    </form>
     <form method="post" action="{{ url_for('presentation.save') }}">
       {{ csrf() }}
       <div class="field">

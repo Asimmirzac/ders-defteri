@@ -31,6 +31,8 @@ DEFAULT_SETTINGS = {
     # Tanıtım sunumu (app/presentation.py). Boş = presentation.DEFAULT_TITLE / DEFAULT_TEXT.
     "presentation_title": "",
     "presentation_text": "",
+    # "1" ise veli/öğrenci portalda "Tanıtım" sayfasını görür. Kapalı (Asım'ın isteği, 9 Aralık 2026).
+    "presentation_portal": "0",
     # Portal tanıtım turu metinleri (app/onboarding.py). Boş = onboarding.DEFAULTS.
     "onboarding_welcome_title": "",
     "onboarding_welcome_text": "",

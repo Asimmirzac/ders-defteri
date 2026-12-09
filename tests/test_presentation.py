@@ -150,13 +150,28 @@ class PresentationTest(unittest.TestCase):
             self.assertNotIn(evil, page)
             self.assertNotIn("<img src=x", page)
             self.assertIn("&lt;script&gt;", page)
+        c.post("/ayarlar/sunum/portal", data={"_csrf": t, "presentation_portal": "1"})
         pc, _ = self.login("demo.ogr")
         html = pc.get("/portal/sunum").get_data(as_text=True)
         self.assertNotIn(evil, html)
         self.assertIn("&lt;img src=x", html)
 
     # ------------------------------------------------------------------ portal
+    def test_portal_presentation_hidden_by_default(self):
+        for user in ("demo.veli", "demo.ogr"):
+            pc, _ = self.login(user)
+            self.assertEqual(pc.get("/portal/sunum").status_code, 404, user)
+            self.assertNotIn("/portal/sunum", pc.get("/portal/").get_data(as_text=True))
+        c, _ = self.login("asim")
+        self.assertEqual(c.get("/sunum").status_code, 200)  # personel görür
+
     def test_portal_presentation(self):
+        c, t = self.login("asim")
+        c.post("/ayarlar/sunum/portal", data={"_csrf": t, "presentation_portal": "1"})
+        self.assertEqual(self.setting("presentation_portal"), "1")
+        with self.db() as conn:
+            self.assertTrue(conn.execute("SELECT 1 FROM audit_log WHERE action = "
+                                         "'Tanıtım sunumu portal görünürlüğü'").fetchone())
         for user in ("demo.veli", "demo.ogr"):
             pc, _ = self.login(user)
             r = pc.get("/portal/sunum")

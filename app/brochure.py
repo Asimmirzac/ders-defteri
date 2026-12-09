@@ -35,7 +35,7 @@ DEFAULTS = {
         "\n"
         "## Şifrenizi değiştirin\n"
         "1. İlk girişten sonra sayfanın üstündeki \"Şifre\" bağlantısına dokunun.\n"
-        "2. Mevcut şifrenizi, sonra en az 8 karakterlik yeni şifrenizi iki kez yazıp \"Değiştir\"e dokunun.\n"
+        "2. Mevcut şifrenizi, sonra en az 8 karakterlik yeni şifrenizi iki kez yazıp \"Şifreyi değiştir\"e dokunun.\n"
         "3. Şifre değişince diğer cihazlardaki açık oturumlar kapanır.\n"
         "\n"
         "## Neleri görebilirsiniz?\n"

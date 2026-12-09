@@ -27,8 +27,7 @@
   .tour-demo .card:last-child, .tour-demo .stats:last-child { margin-bottom: 0; }
   .tour-demo h2 { margin-top: 0; }
   .demo-home { display: flex; align-items: center; gap: 14px; padding: 18px; }
-  .demo-home .app { width: 64px; height: 64px; border-radius: 16px; background: var(--primary); color: var(--on-primary);
-                    display: grid; place-items: center; font-weight: 800; font-size: 22px; flex-shrink: 0; }
+  .demo-home .app { width: 64px; height: 64px; border-radius: 16px; display: block; flex-shrink: 0; }
   .tour-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--border, #e4e4e7); padding-top: 14px; }
   .tour-nav .sp { flex: 1; }
   .tour-nav .count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -77,7 +76,7 @@
         </div>
       {% elif st.key == 'program' %}
         <div class="week-bar" style="margin:0 0 10px">
-          <span class="btn">←</span><div class="week-title"><strong>Bu haftanın programı</strong> <span class="badge info">Bu hafta</span></div><span class="btn">→</span>
+          <span class="btn">←</span><div class="week-title"><strong>Bu haftanın programı</strong></div><span class="btn">→</span>
         </div>
         <div class="card">
           {% with days = demo.days, multi = false, today = demo.today %}{% include "portal/_week.html" %}{% endwith %}
@@ -96,7 +95,7 @@
         </div>
       {% else %}
         <div class="card demo-home">
-          <div class="app">EK</div>
+          <img class="app" src="{{ url_for('static', filename='icons/apple-touch-icon.png') }}" alt="">
           <div><strong>Ders Portalı</strong><div class="small muted">Ana ekrandan tek dokunuşla açılır</div></div>
         </div>
       {% endif %}

@@ -1,7 +1,8 @@
 """Tanıtım sunumu: Enes Kayar'ı, ders yaklaşımını ve ders portalını anlatan slaytlar (Ayarlar'dan düzenlenebilir).
 
 - Personel: /sunum (tam ekran slaytlar, yazdır/PDF) ve /ayarlar/sunum (metni düzenle, varsayılana döndür).
-- Portal: /portal/sunum (portal.presentation, app/portal.py) aynı slaytları gösterir.
+- Portal: /portal/sunum (portal.presentation, app/portal.py) aynı slaytları gösterir; yalnızca
+  settings.presentation_portal = "1" iken (varsayılan kapalı, 404).
 
 Metin settings.presentation_text'te durur; boş = aşağıdaki DEFAULT_TEXT (broşürdeki gibi: koddaki varsayılan güncellenince
 değiştirilmemiş kurulumlar da yenisini görür). Biçim düz metindir, HTML işlenmez:
@@ -219,6 +220,7 @@ def edit():
                            custom_title=bool(normalize(s.get("presentation_title", ""))),
                            custom_text=bool(normalize(s.get("presentation_text", ""))),
                            slide_count=len(c["slides"]), portal_url=c["portal_url"],
+                           in_portal=s.get("presentation_portal") == "1",
                            max_title=MAX_TITLE, max_text=MAX_TEXT, max_slides=MAX_SLIDES)
 
 
@@ -243,6 +245,17 @@ def save():
     log("Tanıtım sunumu güncellendi", "Değişen: " + ", ".join(changed), "settings")
     get_db().commit()
     flash("Sunum kaydedildi.", "success")
+    return redirect(url_for("presentation.edit"))
+
+
+@bp.route("/ayarlar/sunum/portal", methods=["POST"])
+def portal_visibility():
+    """Sunumun veli/öğrenci portalında görünüp görünmeyeceği."""
+    on = request.form.get("presentation_portal") == "1"
+    set_setting("presentation_portal", "1" if on else "0")
+    log("Tanıtım sunumu portal görünürlüğü", "Portalda gösteriliyor" if on else "Portalda gizli", "settings")
+    get_db().commit()
+    flash("Sunum artık portalda görünüyor." if on else "Sunum portalda gizlendi; sadece personel görür.", "success")
     return redirect(url_for("presentation.edit"))
 
 
