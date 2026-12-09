@@ -34,8 +34,8 @@
              display: none; flex-direction: column; padding: 64px 80px 56px; font-size: calc(28px * var(--fs, 1)); line-height: 1.45; }
     .slide.on { display: flex; }
     .slide .mark { position: absolute; right: 48px; bottom: 30px; font-size: 15px; color: var(--muted); letter-spacing: .02em; }
-    .logo { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 2px solid currentColor; border-radius: 10px;
-            font-weight: 800; font-size: 17px; letter-spacing: -.02em; margin-bottom: 26px; flex-shrink: 0; }
+    .logo { display: block; width: 56px; height: 56px; border-radius: 50%;
+            margin-bottom: 26px; flex-shrink: 0; }
     .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .62em; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
     h1 { font-size: 2.1em; line-height: 1.12; margin: 0 0 .55em; letter-spacing: -.02em; }
     .body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .9em; }
@@ -105,7 +105,7 @@
   {% for s in c.slides %}
   {% set first = loop.first %}{% set dark = loop.first or (loop.last and n > 1) %}
   <section class="slide{{ ' dark' if dark }}{{ ' cover' if first }}" id="s{{ loop.index }}" aria-label="Slayt {{ loop.index }}">
-    {% if first or loop.last %}<div class="logo" aria-hidden="true">EK</div>{% endif %}
+    {% if first or loop.last %}<img class="logo" src="{{ url_for('static', filename='icons/logo.png') }}?v=1" alt="" aria-hidden="true">{% endif %}
     {% if s.kicker %}<div class="kicker">{{ s.kicker }}</div>{% endif %}
     {% if s.title %}<h1>{{ s.title }}</h1>{% endif %}
     <div class="body">

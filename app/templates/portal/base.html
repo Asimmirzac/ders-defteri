@@ -11,14 +11,14 @@
   <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
   <title>{% block title %}Portal{% endblock %} · Enes Kayar Ders Portalı</title>
 </head>
 <body>
 {% set ep = request.endpoint or '' %}
 {% if g.portal and not hide_nav %}
 <header class="portal-top">
-  <div class="brand"><span class="logo">EK</span> Ders Portalı</div>
+  <div class="brand"><img class="logo" src="{{ url_for('static', filename='icons/logo.png') }}?v=1" alt="" width="28" height="28"> Ders Portalı</div>
   <nav class="portal-nav">
     <a href="{{ url_for('portal.home') }}" class="{{ 'active' if ep == 'portal.home' }}">Ana sayfa</a>
     <a href="{{ url_for('portal.program') }}" class="{{ 'active' if ep == 'portal.program' }}">Program</a>

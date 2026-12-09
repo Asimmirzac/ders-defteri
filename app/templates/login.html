@@ -3,7 +3,7 @@
 {% block content %}
 <div class="login-wrap" style="min-height:80vh">
   <div class="card login-card">
-    <div class="brand"><span class="logo">EK</span> Ders Portalı</div>
+    <div class="brand"><img class="logo" src="{{ url_for('static', filename='icons/logo.png') }}?v=1" alt="" width="28" height="28"> Ders Portalı</div>
     <p class="muted" style="text-align:center;margin-top:0">Veli ve öğrenci girişi</p>
     <form method="post">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -22,7 +22,7 @@
         <div class="hint">Ortak kullanılan bir cihazdaysanız işareti kaldırın.</div></div>
       <button class="btn primary block">Giriş yap</button>
     </form>
-    <p class="small muted" style="text-align:center;margin-bottom:0">Giriş bilgileriniz yoksa ya da şifrenizi unuttuysanız Enes Hoca ile iletişime geçin.</p>
+    <p class="small muted" style="text-align:center;margin-bottom:0">Giriş bilgileriniz yoksa ya da şifrenizi unuttuysanız Enes Hoca'nın yardımcısıyla iletişime geçin.</p>
   </div>
 </div>
 {% endblock %}

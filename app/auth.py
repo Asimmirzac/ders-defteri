@@ -112,7 +112,7 @@ def login():
         pw_ok = check_password_hash(puser["password_hash"] if puser else _DUMMY_HASH, password) and puser
         if pw_ok and not (puser["active"] and _portal_owner_active(db, puser)):
             # Şifre doğru ama hesap (ya da veli/öğrenci kaydı) kapalı: sessizce giriş sayfasına dönmesin
-            flash("Hesabınız şu anda kapalı. Lütfen Enes Hoca ile iletişime geçin.", "error")
+            flash("Hesabınız şu anda kapalı. Lütfen Enes Hoca'nın yardımcısıyla iletişime geçin.", "error")
             return render_template("login.html"), 403
         if pw_ok:
             _start_session("portal_uid", puser["id"], remember, puser["session_ver"])

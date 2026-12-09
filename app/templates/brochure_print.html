@@ -24,8 +24,8 @@
     .sheet { width: 210mm; min-height: 297mm; margin: 18px auto; padding: 14mm 16mm 12mm; background: #fff;
              box-shadow: 0 1px 4px rgba(0,0,0,.12); display: flex; flex-direction: column; }
     .head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 2px solid var(--text); margin-bottom: 12px; }
-    .logo { width: 40px; height: 40px; border-radius: 9px; border: 2px solid var(--text); display: grid; place-items: center;
-            font-weight: 800; font-size: 15pt; flex-shrink: 0; }
+    .logo { width: 44px; height: 44px; border-radius: 50%; display: block;
+            flex-shrink: 0; }
     .kicker { text-transform: uppercase; letter-spacing: .08em; font-size: 8.5pt; color: var(--muted); font-weight: 700; }
     h1 { font-size: 18pt; margin: 0; letter-spacing: -.01em; line-height: 1.2; }
     h2 { font-size: 13pt; margin: 14px 0 6px; }
@@ -72,7 +72,7 @@
 {% for sec in sections %}
 <section class="sheet" id="{{ sec.kind }}">
   <div class="head">
-    <div class="logo">EK</div>
+    <img class="logo" src="{{ url_for('static', filename='icons/logo.png') }}?v=1" alt="">
     <div>
       <div class="kicker">{{ sec.kicker }}</div>
       <h1>{{ c.title }}</h1>
