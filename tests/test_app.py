@@ -224,7 +224,7 @@ class AppFlowTest(unittest.TestCase):
         for path in ["/dersler", "/dersler/yeni", "/daha", self.c.get(f"/dersler/program/{lesson_id}").headers["Location"],
                      "/", "/veliler", f"/veliler/{pid}", "/odemeler", "/odemeler?durum=paid", "/odemeler/yeni",
                      f"/odemeler/{pay_id}/duzenle", "/program", "/komisyon", "/ayarlar", "/notlar",
-                     f"/ogrenciler/{st['id']}/duzenle", f"/veliler/{pid}/duzenle"]:
+                     f"/ogrenciler/{st['id']}/duzenle", f"/veliler/{pid}/duzenle", "/sunum", "/ayarlar/sunum"]:
             self.assertEqual(self.c.get(path).status_code, 200, path)
 
         # Elle yedek

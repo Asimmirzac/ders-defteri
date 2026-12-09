@@ -188,6 +188,19 @@ def toggle(uid):
     return redirect(url_for("main.parent_detail", pid=pid) + "#portal")
 
 
+@bp.route("/portal-hesap/<int:uid>/tur", methods=["POST"])
+def replay_tour(uid):
+    """Tanıtım turu bir sonraki girişte yeniden açılsın."""
+    db = get_db()
+    row = _get(uid)
+    pid, name, kind = _owner(db, row)
+    db.execute("UPDATE portal_users SET onboarded_at = NULL WHERE id = ?", (uid,))
+    log("Portal tanıtım turu yeniden açıldı", f"{name} ({kind}): {row['username']}", "portal", uid)
+    db.commit()
+    flash(f"{name} bir sonraki girişte tanıtım turunu yeniden görecek.", "success")
+    return redirect(url_for("main.parent_detail", pid=pid) + "#portal")
+
+
 @bp.route("/portal-hesap/<int:uid>/sil", methods=["POST"])
 def delete(uid):
     db = get_db()

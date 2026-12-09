@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Portal tanıtım turu{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="small"><a href="{{ url_for('settings.index') }}#tanitim-turu">← Ayarlar</a></div>
+    <h1>Portal tanıtım turu</h1>
+    <p class="muted" style="margin:0">Veli ve öğrenci portala ilk girdiğinde bu adımları görür. Her adımın yanında portalın <strong>örnek (uydurma) verilerle</strong> nasıl görüneceği gösterilir; kişinin gerçek bilgisi turda yer almaz.</p>
+  </div>
+  <div class="form-actions" style="margin:0">
+    <a class="btn primary" href="{{ url_for('onboarding.preview', kime='veli') }}" target="_blank" rel="noopener">Veli turunu önizle</a>
+    <a class="btn" href="{{ url_for('onboarding.preview', kime='ogrenci') }}" target="_blank" rel="noopener">Öğrenci turunu önizle</a>
+  </div>
+</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div class="card" style="margin:0">
+    <form method="post" action="{{ url_for('onboarding.save') }}">
+      {{ csrf() }}
+      {% for gr in groups %}
+        <fieldset class="field" style="border:0;padding:0;margin:0 0 18px">
+          <legend style="font-weight:700;margin-bottom:6px">{{ gr.label }} {% if gr.custom %}<span class="badge info">Değiştirildi</span>{% else %}<span class="badge cancelled">Varsayılan</span>{% endif %}</legend>
+          <label for="{{ gr.title_key }}" class="small muted">Başlık</label>
+          <input type="text" id="{{ gr.title_key }}" name="{{ gr.title_key }}" value="{{ gr.title }}" maxlength="{{ max_title }}">
+          <label for="{{ gr.text_key }}" class="small muted" style="margin-top:6px">Metin</label>
+          <textarea id="{{ gr.text_key }}" name="{{ gr.text_key }}" rows="4" maxlength="{{ max_text }}">{{ gr.text }}</textarea>
+        </fieldset>
+      {% endfor %}
+      <div class="form-actions"><button class="btn primary">Kaydet</button></div>
+    </form>
+    {% if any_custom %}
+    <form method="post" action="{{ url_for('onboarding.reset') }}" style="margin-top:10px" data-confirm="Tanıtım turu metinleri varsayılana döndürülsün mü? Yaptığınız değişiklikler silinir.">
+      {{ csrf() }}<button class="btn sm danger">Tümünü varsayılana döndür</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin:0">
+    <h2>Nasıl çalışır?</h2>
+    <ul class="small" style="margin:0;padding-left:18px">
+      <li>Yeni açılan portal hesabı ilk girişte tura yönlenir. “Portala başla” ya da “Turu geç” denince tur bir daha kendiliğinden açılmaz.</li>
+      <li>Öğrenci “Ödemeler” adımını görmez.</li>
+      <li>Herkes turu “Nasıl kullanılır?” sayfasından yeniden izleyebilir.</li>
+      <li>Veli sayfasındaki <strong>Portal erişimi</strong> bölümünde turun izlenip izlenmediği görünür; “Turu yeniden göster” ile bir sonraki girişte tekrar açılır.</li>
+      <li>Bu özellik eklenmeden önce portala girmiş hesaplar turu izlemiş sayılır.</li>
+    </ul>
+    <h2 style="margin-top:16px">Yazım kuralları</h2>
+    <ul class="small" style="margin:0;padding-left:18px">
+      <li><code>- </code> madde, <code>1. </code> numaralı adım; boş satır yeni paragraf.</li>
+      <li><code>{portal_adresi}</code> yerine Ayarlar'daki portal adresi gelir (şu an: <strong>{{ portal_url }}</strong>).</li>
+      <li>HTML kullanılmaz. Alanı boşaltıp kaydederseniz varsayılan metne döner.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

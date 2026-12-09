@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Tanıtım sunumu{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="small"><a href="{{ url_for('settings.index') }}#portal">← Ayarlar</a></div>
+    <h1>Tanıtım sunumu</h1>
+    <p class="muted" style="margin:0">Enes Kayar'ı, ders yaklaşımını ve ders portalını anlatan slaytlar ({{ slide_count }} slayt). Ön görüşmede tablet ya da bilgisayardan gösterebilirsiniz; veli ve öğrenciler portalda “Tanıtım” sayfasında görür.</p>
+  </div>
+  <div class="form-actions" style="margin:0">
+    <a class="btn primary" href="{{ url_for('presentation.show') }}" target="_blank" rel="noopener">{{ icon('slides') }} Sunumu aç</a>
+  </div>
+</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div class="card" style="margin:0">
+    <form method="post" action="{{ url_for('presentation.save') }}">
+      {{ csrf() }}
+      <div class="field">
+        <label for="presentation_title">Sekme başlığı {% if custom_title %}<span class="badge info">Değiştirildi</span>{% else %}<span class="badge cancelled">Varsayılan</span>{% endif %}</label>
+        <input type="text" id="presentation_title" name="presentation_title" value="{{ title }}" maxlength="{{ max_title }}">
+      </div>
+      <div class="field">
+        <label for="presentation_text">Slaytlar {% if custom_text %}<span class="badge info">Değiştirildi</span>{% else %}<span class="badge cancelled">Varsayılan</span>{% endif %}</label>
+        <textarea id="presentation_text" name="presentation_text" rows="30" maxlength="{{ max_text }}" style="font-family:ui-monospace,Consolas,monospace;font-size:13px">{{ text }}</textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn primary">Kaydet</button>
+      </div>
+    </form>
+    {% if custom_title or custom_text %}
+    <form method="post" action="{{ url_for('presentation.reset') }}" style="margin-top:10px" data-confirm="Sunum varsayılan metne döndürülsün mü? Yaptığınız değişiklikler silinir.">
+      {{ csrf() }}<button class="btn sm danger">Varsayılana döndür</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin:0">
+    <h2>Yazım kuralları</h2>
+    <ul class="small" style="margin:0;padding-left:18px">
+      <li><code># Başlık</code> yeni slayt başlatır. İlk slayt kapak, son slayt iletişim sayfasıdır (koyu zemin).</li>
+      <li><code>~ yazı</code> başlığın hemen altına yazılırsa başlığın üstünde küçük etiket olur.</li>
+      <li><code>&gt; cümle</code> büyük vurgu cümlesi olur.</li>
+      <li><code>= değer | açıklama</code> istatistik kartı olur (ör. <code>= 150+ | öğrenci</code>); art arda yazılanlar yan yana dizilir.</li>
+      <li><code>## Kart başlığı</code> bir kart açar; altındaki satırlar o karta girer. Art arda kartlar yan yana dizilir.</li>
+      <li><code>- </code> madde, <code>1. </code> numaralı adım; boş satır yeni paragraf.</li>
+      <li><code>{portal_adresi}</code> yerine Ayarlar'daki portal adresi gelir (şu an: <strong>{{ portal_url }}</strong>).</li>
+      <li>HTML kullanılmaz. En fazla {{ max_slides }} slayt. Metin slayta sığmazsa yazı otomatik küçülür.</li>
+      <li>Alanı tamamen boşaltıp kaydederseniz varsayılan metne döner.</li>
+    </ul>
+    <h2 style="margin-top:16px">Gösterme</h2>
+    <ul class="small" style="margin:0;padding-left:18px">
+      <li>Oklar, boşluk tuşu ya da ekranın sağına/soluna dokunarak ilerlenir; <strong>F</strong> tam ekran.</li>
+      <li>Telefonda dikey tutulunca slaytlar alt alta okunur; yatay tutunca slayt slayt gösterilir.</li>
+      <li>“Yazdır / PDF” ile her slayt yatay bir sayfa olur; PDF olarak kaydedip WhatsApp'tan gönderebilirsiniz.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

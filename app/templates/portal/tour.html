@@ -1,0 +1,161 @@
+{% extends "portal/base.html" %}
+{% from "_brochure.html" import blocks %}
+{% block title %}Tanıtım turu{% endblock %}
+{% block content %}
+{# Portal tanıtım turu (app/onboarding.py). Örnekler uydurma veridir; gerçek portal parçalarıyla çizilir.
+   JS yoksa adımlar alt alta görünür; JS ile tek tek (İleri/Geri, noktalar, ok tuşları). #}
+<style>
+  .tour { max-width: 980px; margin: 0 auto; }
+  .tour-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .tour-top .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .tour-top .sp { flex: 1; }
+  .tour-dots { display: flex; gap: 6px; justify-content: center; margin: 0 0 14px; }
+  .tour-dots button { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 0; background: var(--border, #d4d4d8); cursor: pointer; }
+  .tour-dots button.on { background: var(--primary); width: 24px; border-radius: 5px; }
+  .tour-step { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 22px; align-items: start; margin-bottom: 26px; }
+  .js .tour-step { display: none; }
+  .js .tour-step.on { display: grid; }
+  .tour-text .kicker { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .tour-text h1 { margin: 4px 0 10px; }
+  .tour-text .br-p { margin: 0 0 8px; }
+  .tour-text .br-list { margin: 0 0 8px; padding-left: 20px; }
+  .tour-text .br-list li { margin-bottom: 6px; }
+  .tour-demo { position: relative; border: 1px dashed var(--border, #d4d4d8); border-radius: 16px; padding: 30px 14px 14px;
+               background: var(--bg, #f6f6f7); pointer-events: none; user-select: none; }
+  .tour-demo > .demo-tag { position: absolute; top: 8px; left: 14px; font-size: 11px; font-weight: 700; letter-spacing: .06em;
+               text-transform: uppercase; color: var(--muted); }
+  .tour-demo .card:last-child, .tour-demo .stats:last-child { margin-bottom: 0; }
+  .tour-demo h2 { margin-top: 0; }
+  .demo-home { display: flex; align-items: center; gap: 14px; padding: 18px; }
+  .demo-home .app { width: 64px; height: 64px; border-radius: 16px; background: var(--primary); color: var(--on-primary);
+                    display: grid; place-items: center; font-weight: 800; font-size: 22px; flex-shrink: 0; }
+  .tour-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--border, #e4e4e7); padding-top: 14px; }
+  .tour-nav .sp { flex: 1; }
+  .tour-nav .count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) {
+    .tour-step, .js .tour-step.on { grid-template-columns: 1fr; gap: 12px; }
+  }
+</style>
+
+<div class="tour" id="tour">
+  <div class="tour-top">
+    {% if preview %}
+      <span class="badge info">Önizleme · {{ 'Veli' if role == 'parent' else 'Öğrenci' }}</span>
+      <span class="sp"></span>
+      <a class="btn sm" href="{{ url_for('onboarding.preview', kime='ogrenci' if role == 'parent' else 'veli') }}">{{ 'Öğrenci' if role == 'parent' else 'Veli' }} turunu gör</a>
+      <a class="btn sm" href="{{ url_for('onboarding.edit') }}">← Düzenle</a>
+    {% else %}
+      <span class="sp"></span>
+      <form method="post" action="{{ url_for('portal.tour_done') }}" class="inline">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="link-btn small">Turu geç</button>
+      </form>
+    {% endif %}
+  </div>
+  <div class="tour-dots" id="dots" hidden></div>
+
+  {% for st in steps %}
+  <section class="tour-step" data-step="{{ st.key }}">
+    <div class="tour-text">
+      <div class="kicker">{{ loop.index }} / {{ steps | length }}</div>
+      <h1>{{ st.title }}</h1>
+      {{ blocks(st.blocks) }}
+    </div>
+    <div class="tour-demo" inert aria-hidden="true">
+      <span class="demo-tag">Örnek görünüm</span>
+      {% if st.key == 'welcome' %}
+        <h2 style="margin:0 0 10px">Merhaba{% if role == 'student' %} {{ demo.student }}{% endif %}</h2>
+        {% if role == 'parent' %}
+        <div class="stats">
+          <div class="stat"><div class="label">Bekleyen ödeme</div><div class="value" style="color:var(--warning)">{{ demo.pending | money }}</div>
+            <div class="sub">1 ödeme · Ayrıntılar</div></div>
+        </div>
+        {% endif %}
+        <div class="card">
+          <div class="card-head"><h2>Bu hafta</h2><span class="small">Tüm program →</span></div>
+          {% with days = demo.days[:2], multi = false, today = demo.today %}{% include "portal/_week.html" %}{% endwith %}
+        </div>
+      {% elif st.key == 'program' %}
+        <div class="week-bar" style="margin:0 0 10px">
+          <span class="btn">←</span><div class="week-title"><strong>Bu haftanın programı</strong> <span class="badge info">Bu hafta</span></div><span class="btn">→</span>
+        </div>
+        <div class="card">
+          {% with days = demo.days, multi = false, today = demo.today %}{% include "portal/_week.html" %}{% endwith %}
+        </div>
+      {% elif st.key == 'lessons' %}
+        <div class="card">
+          {% with rows = demo.lessons, files = demo.files, label = demo.label, show_student = false %}{% include "portal/_lesson_list.html" %}{% endwith %}
+        </div>
+      {% elif st.key == 'payments' %}
+        <div class="stats">
+          <div class="stat"><div class="label">Bekleyen</div><div class="value" style="color:var(--warning)">{{ demo.pending | money }}</div></div>
+          <div class="stat"><div class="label">Toplam ödenen</div><div class="value" style="color:var(--success)">{{ demo.paid | money }}</div></div>
+        </div>
+        <div class="card">
+          {% with rows = demo.payments, today = demo.today %}{% include "portal/_pay_list.html" %}{% endwith %}
+        </div>
+      {% else %}
+        <div class="card demo-home">
+          <div class="app">EK</div>
+          <div><strong>Ders Portalı</strong><div class="small muted">Ana ekrandan tek dokunuşla açılır</div></div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+
+  <div class="tour-nav">
+    <button type="button" class="btn" id="tour-prev" style="display:none">← Geri</button>
+    <span class="sp"></span>
+    <span class="count" id="tour-count"></span>
+    <button type="button" class="btn primary" id="tour-next" style="display:none">İleri →</button>
+    <span id="tour-end" class="form-actions" style="margin:0">
+      {% if preview %}
+        <a class="btn primary" href="{{ url_for('onboarding.edit') }}">Önizlemeyi kapat</a>
+      {% else %}
+        <form method="post" action="{{ url_for('portal.tour_done') }}" class="inline">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="btn" name="sonra" value="sifre">Önce şifremi değiştireyim</button>
+          <button class="btn primary">Portala başla</button>
+        </form>
+      {% endif %}
+    </span>
+  </div>
+</div>
+<script>
+(function () {
+  var root = document.getElementById('tour');
+  var steps = Array.prototype.slice.call(root.querySelectorAll('.tour-step'));
+  if (steps.length < 2) return;
+  root.classList.add('js');
+  var prev = document.getElementById('tour-prev'), next = document.getElementById('tour-next');
+  var end = document.getElementById('tour-end'), count = document.getElementById('tour-count');
+  var dots = document.getElementById('dots'), cur = 0;
+  steps.forEach(function (_, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-label', (i + 1) + '. adım');
+    b.onclick = function () { show(i); };
+    dots.appendChild(b);
+  });
+  dots.hidden = false; prev.style.display = '';
+  function show(i) {
+    cur = Math.max(0, Math.min(steps.length - 1, i));
+    steps.forEach(function (s, j) { s.classList.toggle('on', j === cur); });
+    Array.prototype.forEach.call(dots.children, function (d, j) { d.classList.toggle('on', j === cur); });
+    var last = cur === steps.length - 1;
+    prev.style.visibility = cur === 0 ? 'hidden' : 'visible';
+    next.style.display = last ? 'none' : ''; end.style.display = last ? '' : 'none';
+    count.textContent = (cur + 1) + ' / ' + steps.length;
+    window.scrollTo(0, 0);
+  }
+  prev.onclick = function () { show(cur - 1); };
+  next.onclick = function () { show(cur + 1); };
+  document.addEventListener('keydown', function (e) {
+    if (e.target.closest('input, textarea, select, button, a')) return;
+    if (e.key === 'ArrowRight') show(cur + 1);
+    else if (e.key === 'ArrowLeft') show(cur - 1);
+  });
+  show(0);
+})();
+</script>
+{% endblock %}

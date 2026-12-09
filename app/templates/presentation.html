@@ -1,0 +1,206 @@
+{# Tanıtım sunumu (app/presentation.py). Personel (/sunum) ve portal (/portal/sunum) aynı şablonu kullanır.
+   Geniş ekranda 16:9 slaytlar tek tek (oklar, kaydırma, tam ekran); dar/dikey ekranda alt alta kartlar; baskıda her slayt bir sayfa. #}
+{% from "_brochure.html" import blocks %}
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
+  <title>{{ c.title }}</title>
+  <style>
+    :root { color-scheme: light; --ink: #18181b; --muted: #5f5f68; --line: #dcdce0; --soft: #f4f4f5; --bg: #e4e4e7; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { background: var(--bg); color: var(--ink);
+           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+
+    /* ---------- araç çubuğu ---------- */
+    .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; gap: 8px; align-items: center;
+           padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.94);
+           border-top: 1px solid var(--line); font-size: 14px; backdrop-filter: blur(6px); }
+    .bar a, .bar button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+           color: var(--ink); text-decoration: none; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .bar button:disabled { opacity: .4; cursor: default; }
+    .bar .sp { flex: 1; }
+    .bar .count { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 54px; text-align: center; }
+    .progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--ink); z-index: 6; transition: width .25s; }
+
+    /* ---------- slayt (1280×720 tasarım ölçüsü; ekrana JS ile ölçeklenir) ---------- */
+    .deck { position: fixed; inset: 0 0 58px 0; display: grid; place-items: center; overflow: hidden; }
+    .slide { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; margin: -360px 0 0 -640px;
+             background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.12); border-radius: 6px; overflow: hidden;
+             display: none; flex-direction: column; padding: 64px 80px 56px; font-size: calc(28px * var(--fs, 1)); line-height: 1.45; }
+    .slide.on { display: flex; }
+    .slide .mark { position: absolute; right: 48px; bottom: 30px; font-size: 15px; color: var(--muted); letter-spacing: .02em; }
+    .logo { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 2px solid currentColor; border-radius: 10px;
+            font-weight: 800; font-size: 17px; letter-spacing: -.02em; margin-bottom: 26px; flex-shrink: 0; }
+    .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .62em; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+    h1 { font-size: 2.1em; line-height: 1.12; margin: 0 0 .55em; letter-spacing: -.02em; }
+    .body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .9em; }
+    .quote { font-size: 1.45em; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; margin: 0; }
+    .quote::before { content: "“"; } .quote::after { content: "”"; }
+    .br-h { font-size: 1em; margin: 0 0 .3em; }
+    .br-p { margin: 0 0 .35em; }
+    .br-list { margin: 0; padding-left: 1.2em; }
+    .br-list li { margin-bottom: .35em; }
+    .br-list li::marker { color: var(--muted); }
+    ol.br-list { counter-reset: n; list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .55em 1.4em; }
+    ol.br-list li { counter-increment: n; display: flex; gap: .6em; align-items: center; margin: 0;
+                    background: var(--soft); border-radius: 12px; padding: .6em .8em; font-weight: 600; }
+    ol.br-list li::before { content: counter(n); display: grid; place-items: center; flex-shrink: 0; width: 1.7em; height: 1.7em;
+                    border-radius: 50%; background: var(--ink); color: #fff; font-size: .85em; font-weight: 800; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: .7em; }
+    .stat { border: 1.5px solid var(--line); border-radius: 14px; padding: .7em .9em; }
+    .stat .v { font-size: 1.5em; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+    .stat .l { color: var(--muted); font-size: .72em; margin-top: .2em; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: .7em; }
+    .cards.n4 { grid-template-columns: 1fr 1fr; }
+    .card { background: var(--soft); border-radius: 16px; padding: .9em 1.1em; font-size: .86em; }
+    .card h2 { font-size: 1.12em; margin: 0 0 .35em; letter-spacing: -.01em; }
+    .card .br-p:last-child, .card .br-list:last-child { margin-bottom: 0; }
+
+    /* Kapak ve son slayt koyu */
+    .slide.dark { background: var(--ink); color: #fafafa; }
+    .slide.dark .kicker, .slide.dark .mark, .slide.dark .stat .l, .slide.dark .br-list li::marker { color: #a1a1aa; }
+    .slide.dark .stat { border-color: #3f3f46; }
+    .slide.dark .card, .slide.dark ol.br-list li { background: #27272a; }
+    .slide.dark ol.br-list li::before { background: #fafafa; color: var(--ink); }
+    .slide.cover { justify-content: center; }
+    .slide.cover h1 { font-size: 3.2em; margin-bottom: .2em; }
+    .slide.cover .body { flex: 0 0 auto; }
+    .slide.cover .quote { font-size: 1.6em; color: #e4e4e7; font-weight: 600; }
+    .slide.cover .stats { margin-top: .6em; }
+
+    /* ---------- dar / dikey ekran: alt alta ---------- */
+    @media (max-width: 820px), (max-aspect-ratio: 1/1) {
+      body { background: #fff; height: auto; }
+      .deck { position: static; display: block; overflow: visible; padding: 0 0 70px; }
+      .slide, .slide.on { position: static; display: flex; width: auto; height: auto; margin: 0; border-radius: 0; box-shadow: none;
+               padding: 34px 20px 30px; font-size: 17px; border-bottom: 1px solid var(--line); transform: none !important; }
+      .slide.cover { min-height: 80vh; }
+      .slide .mark, .nav-btn, .bar .count, .progress, #fs { display: none; }
+      h1 { font-size: 1.75em; } .slide.cover h1 { font-size: 2.3em; }
+      .stats, .cards, .cards.n4, ol.br-list { grid-template-columns: 1fr; }
+    }
+
+    /* ---------- baskı: her slayt bir yatay sayfa ---------- */
+    @page { size: 13.333in 7.5in; margin: 0; }
+    @media print {
+      html, body { height: auto; background: #fff; }
+      .bar, .progress { display: none !important; }
+      .deck { position: static; display: block; overflow: visible; padding: 0; }
+      .slide, .slide.on { display: flex !important; position: relative; left: 0; top: 0; margin: 0; width: 13.333in; height: 7.5in;
+               transform: none !important; box-shadow: none; border-radius: 0; break-after: page; page-break-after: always;
+               -webkit-print-color-adjust: exact; print-color-adjust: exact; zoom: 1; }
+      .slide:last-child { break-after: auto; page-break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<main class="deck" id="deck">
+  {% set n = c.slides|length %}
+  {% for s in c.slides %}
+  {% set first = loop.first %}{% set dark = loop.first or (loop.last and n > 1) %}
+  <section class="slide{{ ' dark' if dark }}{{ ' cover' if first }}" id="s{{ loop.index }}" aria-label="Slayt {{ loop.index }}">
+    {% if first or loop.last %}<div class="logo" aria-hidden="true">EK</div>{% endif %}
+    {% if s.kicker %}<div class="kicker">{{ s.kicker }}</div>{% endif %}
+    {% if s.title %}<h1>{{ s.title }}</h1>{% endif %}
+    <div class="body">
+    {% for p in s.parts %}
+      {% if p.type == 'quote' %}<p class="quote">{{ p.text }}</p>
+      {% elif p.type == 'stats' %}<div class="stats">{% for st in p['items'] %}<div class="stat"><div class="v">{{ st.value }}</div>{% if st.label %}<div class="l">{{ st.label }}</div>{% endif %}</div>{% endfor %}</div>
+      {% elif p.type == 'cards' %}<div class="cards{{ ' n4' if p['items']|length == 4 }}">{% for cd in p['items'] %}<div class="card"><h2>{{ cd.title }}</h2>{{ blocks(cd.blocks) }}</div>{% endfor %}</div>
+      {% else %}<div>{{ blocks(p.blocks) }}</div>
+      {% endif %}
+    {% endfor %}
+    </div>
+    {% if not first %}<div class="mark">Enes Kayar · {{ loop.index }} / {{ n }}</div>{% endif %}
+  </section>
+  {% endfor %}
+</main>
+<div class="bar">
+  <a href="{{ back_url }}">← {{ back_label }}</a>
+  <span class="sp"></span>
+  <button type="button" class="nav-btn" id="prev" aria-label="Önceki slayt">‹ Önceki</button>
+  <span class="count" id="count"></span>
+  <button type="button" class="nav-btn" id="next" aria-label="Sonraki slayt">Sonraki ›</button>
+  <span class="sp"></span>
+  <button type="button" id="fs">Tam ekran</button>
+  <button type="button" id="print">Yazdır / PDF</button>
+</div>
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var deck = document.getElementById('deck'), cur = 0;
+  var stacked = window.matchMedia('(max-width: 820px), (max-aspect-ratio: 1/1)');
+
+  // Uzun metin slayta sığmazsa yazıyı biraz küçült (en az %62)
+  function fit(sl) {
+    var fs = 1; sl.style.setProperty('--fs', fs);
+    if (stacked.matches) return;
+    var wasOn = sl.classList.contains('on'); sl.classList.add('on');
+    while (sl.scrollHeight > sl.clientHeight + 1 && fs > 0.62) { fs -= 0.04; sl.style.setProperty('--fs', fs.toFixed(2)); }
+    if (!wasOn) sl.classList.remove('on');
+  }
+  function scale() {
+    if (stacked.matches) { slides.forEach(function (s) { s.style.transform = ''; }); return; }
+    var k = Math.min(deck.clientWidth / 1340, deck.clientHeight / 760);
+    slides.forEach(function (s) { s.style.transform = 'scale(' + k + ')'; });
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (s, j) { s.classList.toggle('on', j === cur); });
+    document.getElementById('count').textContent = (cur + 1) + ' / ' + slides.length;
+    document.getElementById('prev').disabled = cur === 0;
+    document.getElementById('next').disabled = cur === slides.length - 1;
+    document.getElementById('progress').style.width = (slides.length > 1 ? cur / (slides.length - 1) * 100 : 100) + '%';
+    if (!stacked.matches && history.replaceState) history.replaceState(null, '', '#' + (cur + 1));
+  }
+  function layout() { slides.forEach(fit); scale(); show(cur); }
+
+  document.getElementById('prev').onclick = function () { show(cur - 1); };
+  document.getElementById('next').onclick = function () { show(cur + 1); };
+  document.getElementById('print').onclick = function () { window.print(); };
+  document.getElementById('fs').onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (stacked.matches || e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') { show(cur + 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace') { show(cur - 1); e.preventDefault(); }
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(slides.length - 1);
+    else if (k === 'f' || k === 'F') document.getElementById('fs').click();
+  });
+  deck.addEventListener('click', function (e) {
+    if (stacked.matches || e.target.closest('a')) return;
+    show(e.clientX < window.innerWidth / 3 ? cur - 1 : cur + 1);
+  });
+  var x0 = null;
+  deck.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  deck.addEventListener('touchend', function (e) {
+    if (x0 === null || stacked.matches) return;
+    var dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) show(dx < 0 ? cur + 1 : cur - 1);
+  });
+  window.addEventListener('resize', layout);
+  if (stacked.addEventListener) stacked.addEventListener('change', layout);
+  document.addEventListener('fullscreenchange', function () {
+    document.getElementById('fs').textContent = document.fullscreenElement ? 'Tam ekrandan çık' : 'Tam ekran';
+    layout();
+  });
+  window.addEventListener('hashchange', function () {
+    var i = (parseInt(location.hash.slice(1), 10) || 1) - 1;
+    if (i !== cur) show(i);
+  });
+  cur = (parseInt(location.hash.slice(1), 10) || 1) - 1;
+  layout();
+})();
+</script>
+</body>
+</html>

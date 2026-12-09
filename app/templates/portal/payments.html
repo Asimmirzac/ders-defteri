@@ -1,5 +1,4 @@
 {% extends "portal/base.html" %}
-{% from "_macros.html" import status_badge, lessons_text %}
 {% block title %}Ödemeler{% endblock %}
 {% block content %}
 <h1>Ödemeler</h1>
@@ -14,31 +13,6 @@
     {% else %}<div class="value zero">0 ₺</div><div class="sub">Açık bakiye yok</div>{% endif %}</div>
 </div>
 <div class="card">
-  {% for p in rows %}
-    {% set paid_row = p.status == 'paid' %}
-    {% set got = p.paid_amount if p.paid_amount is not none else 0 %}
-    <div class="pay-item">
-      <div class="pay-main">
-        <div><span class="dot" style="background:{{ p.color }}"></span><strong>{{ p.student_name }}</strong>{% if p.description %} · {{ p.description }}{% endif %}</div>
-        <div class="small muted">{{ lessons_text(p) }}</div>
-        <div class="small muted">
-          {%- if paid_row %}Ödeme tarihi: {{ p.paid_at | tarih }}{% if p.method %} · {{ p.method }}{% endif %}
-          {%- elif p.due_date %}Son ödeme günü: {{ p.due_date | tarih }}
-          {%- else %}Son ödeme günü belirtilmedi{% endif -%}
-        </div>
-        {% if p.carry_in and p.carry_in > 0.005 %}<div class="small muted">Önceki bakiyeden kalan {{ p.carry_in | money }} bu tutara eklendi.</div>
-        {% elif p.carry_in and p.carry_in < -0.005 %}<div class="small muted">Önceki fazla ödemeniz ({{ (-p.carry_in) | money }}) bu tutardan düşüldü.</div>{% endif %}
-        {% if paid_row and got < p.amount - 0.005 %}<div class="small muted">Kalan {{ (p.amount - got) | money }} sonraki ödemeye aktarıldı.</div>
-        {% elif paid_row and got > p.amount + 0.005 %}<div class="small muted">Fazla ödenen {{ (got - p.amount) | money }} sonraki ödemeden düşülür.</div>{% endif %}
-      </div>
-      <div class="pay-side">
-        <span class="pay-amount">{{ (got if paid_row else p.amount) | money }}</span>
-        {% if paid_row and got < p.amount - 0.005 %}<span class="small muted">/ {{ p.amount | money }}</span>{% endif %}
-        {{ status_badge(p, today) }}
-      </div>
-    </div>
-  {% else %}
-    <p class="empty">Henüz ödeme kaydı yok.</p>
-  {% endfor %}
+  {% include "portal/_pay_list.html" %}
 </div>
 {% endblock %}

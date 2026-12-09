@@ -27,6 +27,8 @@
     <div style="margin-top:12px">{{ blocks(c.student if is_parent else c.parent) }}</div>
   </details>
 
+  <p><a class="btn" href="{{ url_for('portal.tour') }}">Tanıtım turunu yeniden izle</a></p>
+
   {% if c.footer %}<div class="small muted" style="margin-top:4px">{{ blocks(c.footer) }}</div>{% endif %}
 </div>
 {% endblock %}

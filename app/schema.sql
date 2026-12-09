@@ -188,7 +188,8 @@ CREATE TABLE IF NOT EXISTS portal_users (
     active        INTEGER NOT NULL DEFAULT 1,
     last_login    TEXT,
     created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-    session_ver   INTEGER NOT NULL DEFAULT 0
+    session_ver   INTEGER NOT NULL DEFAULT 0,
+    onboarded_at  TEXT                      -- tanıtım turu bitti/geçildi (NULL = ilk girişte tur gösterilir)
 );
 
 -- Google Takvim'e gönderilemeyen silmeler (senkron sırasında Google'dan da silinir)

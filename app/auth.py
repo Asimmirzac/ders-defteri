@@ -120,6 +120,8 @@ def login():
             log("Portala giriş yapıldı", f"{username} ({'veli' if puser['role'] == 'parent' else 'öğrenci'})",
                 "portal", puser["id"], user={"id": None, "username": username, "full_name": f"Portal: {username}"})
             db.commit()
+            if not puser["onboarded_at"]:  # ilk giriş: örnek verili tanıtım turu
+                return redirect(url_for("portal.tour"))
             nxt = _safe_next(url_for("portal.home"))
             return redirect(nxt if nxt.startswith("/portal/") else url_for("portal.home"))
         log(FAIL_ACTION, _fail_detail(username), "auth", user=None)

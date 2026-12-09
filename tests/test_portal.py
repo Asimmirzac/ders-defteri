@@ -270,7 +270,7 @@ class PortalTest(unittest.TestCase):
             conn.execute("INSERT INTO portal_users(username, password_hash, role, parent_id) VALUES ('veli.test', ?, 'parent', 2)",
                          (generate_password_hash("velisifre1"),))
         pc, r = self.portal_login("veli.test", "velisifre1")
-        self.assertEqual(r.headers["Location"], "/portal/")
+        self.assertEqual(r.headers["Location"], "/portal/tanitim-turu")  # ilk giriş: tanıtım turu
         self.assertIn("/giris", pc.get("/").headers["Location"])
         self.assertIn("/portal/", pc.get("/giris").headers["Location"])
         self.assertEqual(pc.get("/api/program").status_code, 401)

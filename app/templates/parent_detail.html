@@ -65,7 +65,8 @@
 {% macro portal_actions(acc) %}
   <span class="small">{{ icon('key') }} <strong>{{ acc.username }}</strong>
     {% if not acc.active %}<span class="badge cancelled">Kapalı</span>{% endif %}
-    <span class="muted">· son giriş: {{ acc.last_login | tarihsaat if acc.last_login else 'hiç' }}</span></span>
+    <span class="muted">· son giriş: {{ acc.last_login | tarihsaat if acc.last_login else 'hiç' }}
+      · tanıtım turu: {{ 'izlendi' if acc.onboarded_at else 'henüz izlenmedi' }}</span></span>
   <span class="form-actions" style="margin:0">
     <details class="inline-edit">
       <summary class="btn sm">Kullanıcı adı</summary>
@@ -75,6 +76,7 @@
         <button class="btn sm primary">Kaydet</button></form>
     </details>
     <form method="post" action="{{ url_for('access.reset', uid=acc.id) }}" class="inline" data-confirm="Yeni şifre oluşturulsun mu? Eski şifre çalışmaz.">{{ csrf() }}<button class="btn sm">Şifre sıfırla</button></form>
+    {% if acc.onboarded_at %}<form method="post" action="{{ url_for('access.replay_tour', uid=acc.id) }}" class="inline">{{ csrf() }}<button class="btn sm" title="Bir sonraki girişte tanıtım turu yeniden açılır">Turu yeniden göster</button></form>{% endif %}
     <form method="post" action="{{ url_for('access.toggle', uid=acc.id) }}" class="inline">{{ csrf() }}<button class="btn sm">{{ 'Kapat' if acc.active else 'Aç' }}</button></form>
     <form method="post" action="{{ url_for('access.delete', uid=acc.id) }}" class="inline" data-confirm="Portal hesabı silinsin mi?">{{ csrf() }}<button class="btn sm danger">Sil</button></form>
   </span>

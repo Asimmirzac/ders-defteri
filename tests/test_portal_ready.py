@@ -64,6 +64,7 @@ class PortalReadyTest(unittest.TestCase):
         conn.execute(U, (3, 'bos.veli', h('bossifre12'), 'parent', 3, None, 1))
         conn.execute(U, (4, 'pasif.veli', h('pasifsifre1'), 'parent', 4, None, 1))
         conn.execute(U, (5, 'kapali', h('kapalisifre1'), 'parent', 2, None, 0))
+        conn.execute("UPDATE portal_users SET onboarded_at = '2026-01-01 10:00'")  # tanıtım turu test_onboarding.py'de
         conn.commit()
         conn.close()
 

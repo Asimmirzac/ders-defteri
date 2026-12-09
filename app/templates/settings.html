@@ -5,6 +5,7 @@
 <div class="page-head"><h1>Ayarlar</h1>
   <div class="form-actions" style="margin:0">
   <a class="btn" href="{{ url_for('brochure.edit') }}">{{ icon('print') }} Tanıtım broşürü</a>
+  <a class="btn" href="{{ url_for('presentation.edit') }}">{{ icon('slides') }} Tanıtım sunumu</a>
   <a class="btn" href="{{ url_for('settings.audit') }}">{{ icon('history') }} İşlem geçmişi</a></div></div>
 
 <div class="grid grid-2">
@@ -358,6 +359,18 @@ Açtıktan sonra servis kapalıysa “Bağlantıyı kontrol et”e basın.</div>
   <div class="form-actions">
     <a class="btn" href="{{ url_for('brochure.edit') }}">Metinleri düzenle</a>
     <a class="btn" href="{{ url_for('brochure.printable') }}" target="_blank" rel="noopener">Yazdır / PDF</a>
+  </div>
+  <h3 style="margin-top:16px" id="sunum">Tanıtım sunumu</h3>
+  <p class="small muted" style="margin-top:0">Enes Kayar'ı, ders yaklaşımını ve portalı anlatan slaytlar; portalda “Tanıtım” sayfasında da görünür.</p>
+  <div class="form-actions">
+    <a class="btn" href="{{ url_for('presentation.edit') }}">Metni düzenle</a>
+    <a class="btn" href="{{ url_for('presentation.show') }}" target="_blank" rel="noopener">Sunumu aç</a>
+  </div>
+  <h3 style="margin-top:16px" id="tanitim-turu">Portal tanıtım turu</h3>
+  <p class="small muted" style="margin-top:0">Veli ve öğrenci ilk girişte, portalın nasıl görüneceğini örnek verilerle gösteren kısa bir tur görür.</p>
+  <div class="form-actions">
+    <a class="btn" href="{{ url_for('onboarding.edit') }}">Metinleri düzenle</a>
+    <a class="btn" href="{{ url_for('onboarding.preview') }}" target="_blank" rel="noopener">Önizle</a>
   </div>
 </div>
 

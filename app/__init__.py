@@ -138,9 +138,12 @@ def create_app():
     from .telegram import bp as telegram_bp
     from .ics import bp as ics_bp
     from .brochure import bp as brochure_bp
+    from .presentation import bp as presentation_bp
+    from .onboarding import bp as onboarding_bp
 
     for bp in (auth_bp, main_bp, payments_bp, commission_bp, schedule_bp, notes_bp, reports_bp, settings_bp,
-               public_bp, lessons_bp, portal_bp, access_bp, gcal_bp, telegram_bp, ics_bp, brochure_bp):
+               public_bp, lessons_bp, portal_bp, access_bp, gcal_bp, telegram_bp, ics_bp, brochure_bp,
+               presentation_bp, onboarding_bp):
         app.register_blueprint(bp)
 
     from flask import render_template

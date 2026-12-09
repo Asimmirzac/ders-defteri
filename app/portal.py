@@ -277,3 +277,30 @@ def guide():
     """Tanıtım broşürü (Ayarlar → Tanıtım broşürü); giriş yapan kişinin (veli/öğrenci) bölümü öne çıkar."""
     from .brochure import content
     return render_template("portal/guide.html", c=content())
+
+
+@bp.route("/tanitim-turu")
+def tour():
+    """Örnek verili tanıtım turu (app/onboarding.py). İlk girişte auth.login buraya yönlendirir; sonra da açılabilir."""
+    from .onboarding import render_tour
+    return render_tour(g.portal["role"])
+
+
+@bp.route("/tanitim-turu/tamam", methods=["POST"])
+def tour_done():
+    """Tur bitti ya da geçildi: bir daha kendiliğinden açılmaz."""
+    db = get_db()
+    if not g.portal["onboarded_at"]:
+        db.execute("UPDATE portal_users SET onboarded_at = datetime('now', 'localtime') WHERE id = ?", (g.portal["id"],))
+        log("Portal tanıtım turu tamamlandı", g.portal["username"], "portal", g.portal["id"], user=_audit_user())
+        db.commit()
+    if request.form.get("sonra") == "sifre":
+        return redirect(url_for("portal.password"))
+    return redirect(url_for("portal.home"))
+
+
+@bp.route("/sunum")
+def presentation():
+    """Tanıtım sunumu (Ayarlar → Tanıtım sunumu); personelle aynı slaytlar, geri bağlantısı portala."""
+    from .presentation import content
+    return render_template("presentation.html", c=content(), back_url=url_for("portal.home"), back_label="Portal")

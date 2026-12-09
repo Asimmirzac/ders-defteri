@@ -16,7 +16,7 @@
 </head>
 <body>
 {% set ep = request.endpoint or '' %}
-{% if g.portal %}
+{% if g.portal and not hide_nav %}
 <header class="portal-top">
   <div class="brand"><span class="logo">EK</span> Ders Portalı</div>
   <nav class="portal-nav">
@@ -25,6 +25,7 @@
     <a href="{{ url_for('portal.lessons') }}" class="{{ 'active' if ep == 'portal.lessons' }}">İşlenen konular</a>
     {% if g.portal.role == 'parent' %}<a href="{{ url_for('portal.payments') }}" class="{{ 'active' if ep == 'portal.payments' }}">Ödemeler</a>{% endif %}
     <a href="{{ url_for('portal.guide') }}" class="{{ 'active' if ep == 'portal.guide' }}">Nasıl kullanılır?</a>
+    <a href="{{ url_for('portal.presentation') }}">Tanıtım</a>
   </nav>
   <div class="portal-user small">
     <strong class="portal-who">{{ g.portal.display_name }}</strong>

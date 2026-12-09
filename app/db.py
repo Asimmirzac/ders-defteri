@@ -28,6 +28,20 @@ DEFAULT_SETTINGS = {
     "brochure_student": "",
     "brochure_common": "",
     "brochure_footer": "",
+    # Tanıtım sunumu (app/presentation.py). Boş = presentation.DEFAULT_TITLE / DEFAULT_TEXT.
+    "presentation_title": "",
+    "presentation_text": "",
+    # Portal tanıtım turu metinleri (app/onboarding.py). Boş = onboarding.DEFAULTS.
+    "onboarding_welcome_title": "",
+    "onboarding_welcome_text": "",
+    "onboarding_program_title": "",
+    "onboarding_program_text": "",
+    "onboarding_lessons_title": "",
+    "onboarding_lessons_text": "",
+    "onboarding_payments_title": "",
+    "onboarding_payments_text": "",
+    "onboarding_finish_title": "",
+    "onboarding_finish_text": "",
     # Takvim aboneliği (ICS): dışa aktarma linki anahtarı (boş = kapalı) ve içe aktarılan dış takvim adresi
     "ics_token": "",
     "ics_import_url": "",
@@ -144,6 +158,10 @@ def _migrate(conn):
     for table in ("users", "portal_users"):
         if "session_ver" not in {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN session_ver INTEGER NOT NULL DEFAULT 0")
+    # Portal tanıtım turu: daha önce giriş yapmış hesaplar turu görmüş sayılır (yalnızca yeni hesaplara gösterilir)
+    if "onboarded_at" not in {r[1] for r in conn.execute("PRAGMA table_info(portal_users)")}:
+        conn.execute("ALTER TABLE portal_users ADD COLUMN onboarded_at TEXT")
+        conn.execute("UPDATE portal_users SET onboarded_at = last_login WHERE last_login IS NOT NULL")
     # Notlar: öğrenci, atanan kişi, hatırlatma tarihi
     ncols = {r[1] for r in conn.execute("PRAGMA table_info(notes)")}
     for col in ("student_id INTEGER REFERENCES students(id) ON DELETE SET NULL",
